@@ -1,0 +1,3988 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  PhoneCall,
+  CheckSquare,
+  UserCheck,
+  ShieldCheck,
+  Calculator,
+  BarChart3,
+  Settings,
+  Plus,
+  Search,
+  Filter,
+  Clock,
+  Calendar,
+  DollarSign,
+  AlertCircle,
+  CheckCircle2,
+  MessageSquare,
+  Phone,
+  Mail,
+  ChevronRight,
+  Trash2,
+  Edit,
+  Eye,
+  ArrowUpRight,
+  TrendingUp,
+  UserPlus,
+  X,
+  Copy,
+  Download,
+  Flame,
+  Menu,
+  Sparkles,
+  Award,
+  ChevronDown,
+  Info
+} from 'lucide-react';
+
+// --- HELPERS & UTILITIES ---
+const formatCOP = (val) => {
+  return new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0
+  }).format(val || 0);
+};
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return 'Sin fecha';
+  try {
+    const d = new Date(dateStr + (dateStr.length === 10 ? 'T00:00:00' : ''));
+    return d.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+  } catch (e) {
+    return dateStr;
+  }
+};
+
+const isToday = (dateStr) => {
+  if (!dateStr) return false;
+  const today = new Date().toISOString().split('T')[0];
+  return dateStr.startsWith(today);
+};
+
+const isOverdue = (dateStr) => {
+  if (!dateStr) return false;
+  const today = new Date().toISOString().split('T')[0];
+  return dateStr < today;
+};
+
+// --- INITIAL DEMO DATA ---
+const INITIAL_PLANS = [
+  {
+    id: 'PL-01',
+    name: 'Plan Unipersonal Élite',
+    description: 'Protección integral individual con cobertura nacional y traslados.',
+    minPeople: 1,
+    maxPeople: 1,
+    monthlyPrice: 24900,
+    annualPrice: 268920, // 10% dcto
+    benefits: ['Cobertura nacional 100%', 'Traslado aéreo y terrestre', 'Trámites notariales y legales', 'Sala de velación VIP por 24h', 'Cofre o cremación con cenizario'],
+    active: true
+  },
+  {
+    id: 'PL-02',
+    name: 'Plan Familiar Clásico (Hasta 5 pers.)',
+    description: 'Protección básica familiar para titular, cónyuge, hijos y/o padres.',
+    minPeople: 2,
+    maxPeople: 5,
+    monthlyPrice: 42500,
+    annualPrice: 446250, // 12.5% dcto
+    benefits: ['Hasta 5 personas sin límite de grado', 'Servicio exequial completo', 'Carroza fúnebre moderna', 'Arreglo floral presidencial', 'Asistencia psicológica en duelo'],
+    active: true
+  },
+  {
+    id: 'PL-03',
+    name: 'Plan Familiar Integral Plus (Hasta 7 pers.)',
+    description: 'La cobertura más completa de Los Olivos para familias numerosas con repatriación.',
+    minPeople: 4,
+    maxPeople: 7,
+    monthlyPrice: 59900,
+    annualPrice: 610980, // 15% dcto
+    benefits: ['Hasta 7 beneficiarios', 'Incluye 1 mascota', 'Cobertura para padres sin límite de edad', 'Bóveda o cremación en parques propios Los Olivos', 'Genealogía y recordatorios digitales'],
+    active: true
+  },
+  {
+    id: 'PL-04',
+    name: 'Plan Senior Dorado (Mayores de 65 años)',
+    description: 'Plan especializado para adultos mayores con atención preferencial.',
+    minPeople: 1,
+    maxPeople: 2,
+    monthlyPrice: 38000,
+    annualPrice: 410400,
+    benefits: ['Sin exámenes médicos rigurosos', 'Atención personalizada 24/7', 'Asistencia jurídica testamentaria', 'Misa comunitaria de aniversario'],
+    active: true
+  }
+];
+
+const INITIAL_SELLERS = [
+  'Carlos Méndez',
+  'Diana Restrepo',
+  'Andrés Salazar',
+  'Paola Gómez',
+  'Julián Castro'
+];
+
+const INITIAL_PROSPECTS = [
+  {
+    id: 'PROSP-101',
+    createdAt: '2026-08-20',
+    name: 'Martha Cecilia Gómez',
+    phone: '3104567890',
+    whatsapp: '3104567890',
+    email: 'martha.gomez@gmail.com',
+    age: 48,
+    city: 'Bogotá (Suba)',
+    source: 'WhatsApp',
+    seller: 'Diana Restrepo',
+    planInterest: 'Plan Familiar Clásico (Hasta 5 pers.)',
+    peopleCount: 4,
+    quotedValue: 42500,
+    status: 'Interesado',
+    lastContact: '2026-08-28',
+    nextFollowUp: '2026-08-29',
+    interestLevel: 'Alto',
+    lossReason: '',
+    notes: 'Pregunta por cobertura para su madre de 74 años. Quiere pagar anual si hay descuento.'
+  },
+  {
+    id: 'PROSP-102',
+    createdAt: '2026-08-22',
+    name: 'Roberto Camargo Silva',
+    phone: '3157891234',
+    whatsapp: '3157891234',
+    email: 'roberto.camargo@empresa.co',
+    age: 39,
+    city: 'Bogotá (Chapinero)',
+    source: 'Campaña Facebook',
+    seller: 'Carlos Méndez',
+    planInterest: 'Plan Familiar Integral Plus (Hasta 7 pers.)',
+    peopleCount: 6,
+    quotedValue: 59900,
+    status: 'Cotizado',
+    lastContact: '2026-08-27',
+    nextFollowUp: '2026-08-29',
+    interestLevel: 'Medio',
+    lossReason: '',
+    notes: 'Se le envió cotización por PDF a WhatsApp. Debe revisarlo con su esposa el fin de semana.'
+  },
+  {
+    id: 'PROSP-103',
+    createdAt: '2026-08-15',
+    name: 'Claudia Patricia Ramos',
+    phone: '3209876543',
+    whatsapp: '3209876543',
+    email: 'claudia.ramos@outlook.es',
+    age: 55,
+    city: 'Bogotá (Kennedy)',
+    source: 'Llamada Entrante',
+    seller: 'Andrés Salazar',
+    planInterest: 'Plan Senior Dorado (Mayores de 65 años)',
+    peopleCount: 2,
+    quotedValue: 38000,
+    status: 'Seguimiento',
+    lastContact: '2026-08-25',
+    nextFollowUp: '2026-08-26', // Vencido
+    interestLevel: 'Alto',
+    lossReason: '',
+    notes: 'Urgente retomar contacto. Le interesaba la sede Los Olivos de la Calle 42.'
+  },
+  {
+    id: 'PROSP-104',
+    createdAt: '2026-08-28',
+    name: 'Jorge Eliécer Morales',
+    phone: '3001239876',
+    whatsapp: '3001239876',
+    email: 'jorge.morales@hotmail.com',
+    age: 32,
+    city: 'Bogotá (Usaquén)',
+    source: 'Referido',
+    seller: 'Paola Gómez',
+    planInterest: 'Plan Unipersonal Élite',
+    peopleCount: 1,
+    quotedValue: 24900,
+    status: 'Nuevo',
+    lastContact: '2026-08-28',
+    nextFollowUp: '2026-08-29',
+    interestLevel: 'Medio',
+    lossReason: '',
+    notes: 'Referido de cliente actual. Solicita llamada después de las 3:00 PM.'
+  },
+  {
+    id: 'PROSP-105',
+    createdAt: '2026-08-10',
+    name: 'Luis Fernando Vega',
+    phone: '3186543210',
+    whatsapp: '3186543210',
+    email: 'lfernando.vega@yahoo.com',
+    age: 61,
+    city: 'Bogotá (Fontibón)',
+    source: 'Feria Empresarial',
+    seller: 'Carlos Méndez',
+    planInterest: 'Plan Familiar Clásico (Hasta 5 pers.)',
+    peopleCount: 5,
+    quotedValue: 42500,
+    status: 'Venta realizada',
+    lastContact: '2026-08-24',
+    nextFollowUp: '',
+    interestLevel: 'Alto',
+    lossReason: '',
+    notes: 'Contrato firmado. Trasladado a módulo de Clientes Activos.'
+  },
+  {
+    id: 'PROSP-106',
+    createdAt: '2026-08-05',
+    name: 'Ana Milena Dussán',
+    phone: '3138889900',
+    whatsapp: '3138889900',
+    email: 'ana.dussan@gmail.com',
+    age: 42,
+    city: 'Bogotá (Engativá)',
+    source: 'Campaña Google',
+    seller: 'Diana Restrepo',
+    planInterest: 'Plan Familiar Clásico (Hasta 5 pers.)',
+    peopleCount: 4,
+    quotedValue: 42500,
+    status: 'Venta perdida',
+    lastContact: '2026-08-18',
+    nextFollowUp: '',
+    interestLevel: 'Bajo',
+    lossReason: 'Adquirió con otra entidad funeraria por precio',
+    notes: 'Manifestó que la empresa donde labora le dio convenio con otra entidad.'
+  },
+  {
+    id: 'PROSP-107',
+    createdAt: '2026-08-27',
+    name: 'Gonzalo Bermúdez',
+    phone: '3112223344',
+    whatsapp: '3112223344',
+    email: 'gbermudez@outlook.com',
+    age: 50,
+    city: 'Bogotá (Bosa)',
+    source: 'WhatsApp',
+    seller: 'Andrés Salazar',
+    planInterest: 'Plan Familiar Clásico (Hasta 5 pers.)',
+    peopleCount: 3,
+    quotedValue: 42500,
+    status: 'No contesta',
+    lastContact: '2026-08-27',
+    nextFollowUp: '',
+    interestLevel: 'Bajo',
+    lossReason: '',
+    notes: 'No responde llamada ni mensajes de WhatsApp desde el primer contacto.'
+  }
+];
+
+const INITIAL_FOLLOWUPS = [
+  {
+    id: 'FOL-001',
+    prospectId: 'PROSP-101',
+    prospectName: 'Martha Cecilia Gómez',
+    date: '2026-08-28',
+    time: '10:30',
+    type: 'WhatsApp',
+    result: 'Solicita cotización',
+    comments: 'Se le enviaron tarifas del Plan Familiar Clásico y la cobertura para adultos mayores de 70 años.',
+    nextFollowUpDate: '2026-08-29',
+    seller: 'Diana Restrepo'
+  },
+  {
+    id: 'FOL-002',
+    prospectId: 'PROSP-102',
+    prospectName: 'Roberto Camargo Silva',
+    date: '2026-08-27',
+    time: '15:15',
+    type: 'Llamada',
+    result: 'Interesado',
+    comments: 'Llamada telefónica de 12 minutos. Muy receptivo a los beneficios de cremación en sedes Los Olivos.',
+    nextFollowUpDate: '2026-08-29',
+    seller: 'Carlos Méndez'
+  },
+  {
+    id: 'FOL-003',
+    prospectId: 'PROSP-103',
+    prospectName: 'Claudia Patricia Ramos',
+    date: '2026-08-25',
+    time: '11:00',
+    type: 'Llamada',
+    result: 'Quiere pensarlo',
+    comments: 'Pide que la llamemos para coordinar visita domiciliaria de afiliación.',
+    nextFollowUpDate: '2026-08-26',
+    seller: 'Andrés Salazar'
+  }
+];
+
+const INITIAL_TASKS = [
+  {
+    id: 'TSK-001',
+    title: 'Llamar a Martha Gómez para cierre con descuento anual',
+    prospectId: 'PROSP-101',
+    prospectName: 'Martha Cecilia Gómez',
+    date: '2026-08-29',
+    time: '14:00',
+    priority: 'Alta',
+    status: 'Pendiente',
+    notes: 'Ofrecerle el beneficio de 15% de descuento por pago anual de contado.',
+    seller: 'Diana Restrepo'
+  },
+  {
+    id: 'TSK-002',
+    title: 'Enviar propuesta formal por WhatsApp a Roberto Camargo',
+    prospectId: 'PROSP-102',
+    prospectName: 'Roberto Camargo Silva',
+    date: '2026-08-29',
+    time: '16:30',
+    priority: 'Media',
+    status: 'Pendiente',
+    notes: 'Reenviar el PDF con la lista de salas disponibles en Chapinero y Calle 72.',
+    seller: 'Carlos Méndez'
+  },
+  {
+    id: 'TSK-003',
+    title: 'Reactivar seguimiento vencido de Claudia Ramos',
+    prospectId: 'PROSP-103',
+    prospectName: 'Claudia Patricia Ramos',
+    date: '2026-08-26',
+    time: '09:00',
+    priority: 'Alta',
+    status: 'Pendiente',
+    notes: 'Agendar cita presencial para firma de formularios.',
+    seller: 'Andrés Salazar'
+  },
+  {
+    id: 'TSK-004',
+    title: 'Llamada de bienvenida y entrega de carné a Jorge Morales',
+    prospectId: 'PROSP-104',
+    prospectName: 'Jorge Eliécer Morales',
+    date: '2026-08-30',
+    time: '11:00',
+    priority: 'Baja',
+    status: 'Pendiente',
+    notes: 'Contactar primerizo.',
+    seller: 'Paola Gómez'
+  }
+];
+
+const INITIAL_CLIENTS = [
+  {
+    id: 'CLI-5001',
+    docType: 'CC',
+    docNumber: '79845123',
+    name: 'Luis Fernando Vega',
+    phone: '3186543210',
+    whatsapp: '3186543210',
+    email: 'lfernando.vega@yahoo.com',
+    planName: 'Plan Familiar Clásico (Hasta 5 pers.)',
+    planId: 'PL-02',
+    saleDate: '2026-08-24',
+    monthlyValue: 42500,
+    annualValue: 510000,
+    paymentMethod: 'Débito Automático',
+    paymentStatus: 'Al día',
+    seller: 'Carlos Méndez',
+    familyCount: 4
+  },
+  {
+    id: 'CLI-5002',
+    docType: 'CC',
+    docNumber: '52198734',
+    name: 'Sonia Esperanza Ruiz',
+    phone: '3109988776',
+    whatsapp: '3109988776',
+    email: 'sonia.ruiz@colegio.edu.co',
+    planName: 'Plan Familiar Integral Plus (Hasta 7 pers.)',
+    planId: 'PL-03',
+    saleDate: '2026-08-12',
+    monthlyValue: 59900,
+    annualValue: 610980,
+    paymentMethod: 'Pago Anual Contado',
+    paymentStatus: 'Al día',
+    seller: 'Diana Restrepo',
+    familyCount: 6
+  }
+];
+
+const INITIAL_FAMILY = [
+  {
+    id: 'FAM-01',
+    ownerId: 'CLI-5001',
+    ownerName: 'Luis Fernando Vega (Cliente)',
+    name: 'María Helena Cruz',
+    docNumber: '52899120',
+    relationship: 'Cónyuge',
+    age: 58,
+    birthDate: '1968-04-12',
+    phone: '3186543211',
+    status: 'Activo',
+    notes: 'Cobertura inmediata'
+  },
+  {
+    id: 'FAM-02',
+    ownerId: 'CLI-5001',
+    ownerName: 'Luis Fernando Vega (Cliente)',
+    name: 'David Fernando Vega Cruz',
+    docNumber: '1018475990',
+    relationship: 'Hijo(a)',
+    age: 26,
+    birthDate: '2000-09-18',
+    phone: '3190001122',
+    status: 'Activo',
+    notes: 'Estudiante universitario'
+  },
+  {
+    id: 'FAM-03',
+    ownerId: 'PROSP-101',
+    ownerName: 'Martha Cecilia Gómez (Prospecto)',
+    name: 'Rosa Elvira de Gómez',
+    docNumber: '24110987',
+    relationship: 'Madre',
+    age: 74,
+    birthDate: '1952-01-30',
+    phone: '3104567890',
+    status: 'En evaluación',
+    notes: 'Sin preexistencias graves manifestadas'
+  }
+];
+
+export default function App() {
+  // Navigation & State
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState(null);
+
+  // Core CRM Datasets
+  const [prospects, setProspects] = useState(() => {
+    const saved = localStorage.getItem('olivos_prospects');
+    return saved ? JSON.parse(saved) : INITIAL_PROSPECTS;
+  });
+
+  const [followups, setFollowups] = useState(() => {
+    const saved = localStorage.getItem('olivos_followups');
+    return saved ? JSON.parse(saved) : INITIAL_FOLLOWUPS;
+  });
+
+  const [tasks, setTasks] = useState(() => {
+    const saved = localStorage.getItem('olivos_tasks');
+    return saved ? JSON.parse(saved) : INITIAL_TASKS;
+  });
+
+  const [clients, setClients] = useState(() => {
+    const saved = localStorage.getItem('olivos_clients');
+    return saved ? JSON.parse(saved) : INITIAL_CLIENTS;
+  });
+
+  const [familyMembers, setFamilyMembers] = useState(() => {
+    const saved = localStorage.getItem('olivos_family');
+    return saved ? JSON.parse(saved) : INITIAL_FAMILY;
+  });
+
+  const [plans, setPlans] = useState(() => {
+    const saved = localStorage.getItem('olivos_plans');
+    return saved ? JSON.parse(saved) : INITIAL_PLANS;
+  });
+
+  const [sellers] = useState(INITIAL_SELLERS);
+
+  // Sync to LocalStorage
+  useEffect(() => {
+    localStorage.setItem('olivos_prospects', JSON.stringify(prospects));
+  }, [prospects]);
+
+  useEffect(() => {
+    localStorage.setItem('olivos_followups', JSON.stringify(followups));
+  }, [followups]);
+
+  useEffect(() => {
+    localStorage.setItem('olivos_tasks', JSON.stringify(tasks));
+  }, [tasks]);
+
+  useEffect(() => {
+    localStorage.setItem('olivos_clients', JSON.stringify(clients));
+  }, [clients]);
+
+  useEffect(() => {
+    localStorage.setItem('olivos_family', JSON.stringify(familyMembers));
+  }, [familyMembers]);
+
+  useEffect(() => {
+    localStorage.setItem('olivos_plans', JSON.stringify(plans));
+  }, [plans]);
+
+  // Toast Helper
+  const showToast = (text) => {
+    setToastMessage(text);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  // Modals state
+  const [selectedProspect, setSelectedProspect] = useState(null);
+  const [isProspectModalOpen, setIsProspectModalOpen] = useState(false);
+  const [editingProspect, setEditingProspect] = useState(null);
+  const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+  const [followUpTarget, setFollowUpTarget] = useState(null);
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [isClientModalOpen, setIsClientModalOpen] = useState(false);
+  const [isFamilyModalOpen, setIsFamilyModalOpen] = useState(false);
+  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(null);
+
+  // Quick WhatsApp Launcher with prefilled message
+  const handleOpenWhatsApp = (phone, name) => {
+    const cleanPhone = (phone || '').replace(/\D/g, '');
+    const fullPhone = cleanPhone.startsWith('57') ? cleanPhone : `57${cleanPhone}`;
+    const text = encodeURIComponent(
+      `Hola ${name}, te saluda tu asesor comercial de Los Olivos Bogotá. Espero que te encuentres muy bien. ¿Pudiste revisar la información de nuestro plan de previsión exequial? Quedo atento a tus dudas.`
+    );
+    window.open(`https://wa.me/${fullPhone}?text=${text}`, '_blank');
+  };
+
+  // Convert Prospect to Client Action
+  const handleConvertToClient = (prospect) => {
+    const newClient = {
+      id: `CLI-${Date.now().toString().slice(-4)}`,
+      docType: 'CC',
+      docNumber: '10' + Math.floor(10000000 + Math.random() * 90000000),
+      name: prospect.name,
+      phone: prospect.phone,
+      whatsapp: prospect.whatsapp,
+      email: prospect.email,
+      planName: prospect.planInterest || 'Plan Familiar Clásico (Hasta 5 pers.)',
+      planId: 'PL-02',
+      saleDate: new Date().toISOString().split('T')[0],
+      monthlyValue: prospect.quotedValue || 42500,
+      annualValue: (prospect.quotedValue || 42500) * 12,
+      paymentMethod: 'Transferencia / PSE',
+      paymentStatus: 'Al día',
+      seller: prospect.seller,
+      familyCount: prospect.peopleCount || 1
+    };
+
+    setClients([newClient, ...clients]);
+
+    // Update prospect status
+    setProspects(
+      prospects.map((p) =>
+        p.id === prospect.id ? { ...p, status: 'Venta realizada', lossReason: '' } : p
+      )
+    );
+
+    // Add automatic followup log
+    const log = {
+      id: `FOL-${Date.now()}`,
+      prospectId: prospect.id,
+      prospectName: prospect.name,
+      date: new Date().toISOString().split('T')[0],
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      type: 'Otro',
+      result: 'Venta',
+      comments: `Venta cerrada exitosamente por ${formatCOP(newClient.monthlyValue)}/mes. Cliente creado con ID ${newClient.id}.`,
+      nextFollowUpDate: '',
+      seller: prospect.seller
+    };
+    setFollowups([log, ...followups]);
+
+    showToast(`¡Felicitaciones! Venta registrada para ${prospect.name}`);
+    if (selectedProspect && selectedProspect.id === prospect.id) {
+      setSelectedProspect({ ...selectedProspect, status: 'Venta realizada' });
+    }
+  };
+
+  // Metrics calculation
+  const metrics = useMemo(() => {
+    const total = prospects.length;
+    const nuevos = prospects.filter((p) => p.status === 'Nuevo').length;
+    const contactados = prospects.filter((p) => ['Contactado', 'Seguimiento', 'Cotizado', 'Interesado', 'Negociación'].includes(p.status)).length;
+    const interesados = prospects.filter((p) => p.status === 'Interesado' || p.status === 'Negociación').length;
+    const cotizados = prospects.filter((p) => p.status === 'Cotizado').length;
+    const ventas = prospects.filter((p) => p.status === 'Venta realizada').length;
+    const perdidos = prospects.filter((p) => p.status === 'Venta perdida' || p.status === 'No interesado').length;
+    const sinSeguimiento = prospects.filter((p) => !p.nextFollowUp && p.status !== 'Venta realizada' && p.status !== 'Venta perdida').length;
+    const conversionRate = total > 0 ? ((ventas / total) * 100).toFixed(1) : 0;
+    
+    // Followups for today
+    const hoySeguimientos = prospects.filter((p) => isToday(p.nextFollowUp) && p.status !== 'Venta realizada');
+    const vencidosSeguimientos = prospects.filter((p) => isOverdue(p.nextFollowUp) && p.status !== 'Venta realizada' && p.status !== 'Venta perdida');
+
+    const totalVentasValor = clients.reduce((acc, c) => acc + (Number(c.monthlyValue) || 0), 0);
+
+    return {
+      total,
+      nuevos,
+      contactados,
+      interesados,
+      cotizados,
+      ventas,
+      perdidos,
+      sinSeguimiento,
+      conversionRate,
+      hoySeguimientos,
+      vencidosSeguimientos,
+      totalVentasValor
+    };
+  }, [prospects, clients]);
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-800 flex flex-col md:flex-row font-sans">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-5 right-5 z-50 bg-emerald-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-emerald-500 animate-bounce">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+          <span className="text-sm font-medium">{toastMessage}</span>
+        </div>
+      )}
+
+      {/* --- SIDEBAR NAVIGATION --- */}
+      <aside className="w-full md:w-64 bg-slate-900 text-slate-300 flex-shrink-0 flex flex-col justify-between border-r border-slate-800">
+        <div>
+          {/* Brand Header */}
+          <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center text-white font-bold shadow-lg shadow-emerald-900/40">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="font-extrabold text-lg text-white tracking-wide leading-tight">LOS OLIVOS</h1>
+                <p className="text-xs text-emerald-400 font-semibold tracking-wider uppercase">CRM Bogotá Comercial</p>
+              </div>
+            </div>
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="md:hidden text-slate-400 hover:text-white p-1"
+            >
+              <Menu className="w-6 h-6" />
+            </button>
+          </div>
+
+          {/* Quick Status Pill for Seller */}
+          <div className="p-3 mx-3 mt-3 bg-emerald-950/60 border border-emerald-800/40 rounded-xl flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="text-xs font-semibold text-emerald-200">Asesor Activo</span>
+            </div>
+            <span className="text-xs font-bold text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded-full">
+              {metrics.hoySeguimientos.length} para hoy
+            </span>
+          </div>
+
+          {/* Menu Items */}
+          <nav className={`mt-3 px-3 space-y-1 ${mobileMenuOpen ? 'block' : 'hidden md:block'}`}>
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+              { id: 'prospects', label: 'Prospectos', icon: Users, badge: prospects.length },
+              { id: 'followups', label: 'Seguimientos', icon: PhoneCall, badge: metrics.hoySeguimientos.length },
+              { id: 'tasks', label: 'Tareas', icon: CheckSquare, badge: tasks.filter(t => t.status !== 'Completada').length },
+              { id: 'clients', label: 'Clientes', icon: UserCheck, badge: clients.length },
+              { id: 'family', label: 'Grupo Familiar', icon: Users },
+              { id: 'cotizador', label: 'Cotizador', icon: Calculator, highlight: true },
+              { id: 'plans', label: 'Planes y Tarifas', icon: ShieldCheck },
+              { id: 'reports', label: 'Reportes', icon: BarChart3 },
+              { id: 'settings', label: 'Configuración', icon: Settings }
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                    isActive
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/40 font-semibold'
+                      : item.highlight
+                      ? 'bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/50 hover:text-white border border-emerald-800/30'
+                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-white' : item.highlight ? 'text-emerald-400' : 'text-slate-400'}`} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-bold ${
+                        isActive
+                          ? 'bg-emerald-800 text-emerald-100'
+                          : 'bg-slate-800 text-slate-300 border border-slate-700'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Footer info & Quick Action button */}
+        <div className="p-4 border-t border-slate-800 hidden md:block">
+          <button
+            onClick={() => {
+              setEditingProspect(null);
+              setIsProspectModalOpen(true);
+            }}
+            className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-950 transition-all hover:scale-[1.02]"
+          >
+            <UserPlus className="w-4 h-4" />
+            + Nuevo Prospecto
+          </button>
+          <div className="mt-3 text-[11px] text-slate-400 flex items-center justify-between">
+            <span>Sede Principal Bogotá</span>
+            <span className="text-emerald-400 font-semibold">Online</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* --- MAIN CONTENT AREA --- */}
+      <main className="flex-1 flex flex-col overflow-y-auto max-h-screen">
+        {/* Top Header Bar */}
+        <header className="bg-white border-b border-slate-200 px-6 py-3.5 sticky top-0 z-10 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-bold text-slate-800 capitalize flex items-center gap-2">
+              {activeTab === 'dashboard' && <LayoutDashboard className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'prospects' && <Users className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'followups' && <PhoneCall className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'tasks' && <CheckSquare className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'clients' && <UserCheck className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'family' && <Users className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'cotizador' && <Calculator className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'plans' && <ShieldCheck className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'reports' && <BarChart3 className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'settings' && <Settings className="w-5 h-5 text-emerald-600" />}
+              {activeTab === 'dashboard' ? 'Panel Comercial' : activeTab.replace('-', ' ')}
+            </h2>
+            <span className="hidden sm:inline-block text-xs bg-slate-100 text-slate-600 font-semibold px-2.5 py-1 rounded-full border border-slate-200">
+              Bogotá D.C.
+            </span>
+          </div>
+
+          {/* Quick Header Actions */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                setEditingProspect(null);
+                setIsProspectModalOpen(true);
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Nuevo Prospecto</span>
+            </button>
+            <button
+              onClick={() => {
+                setFollowUpTarget(null);
+                setIsFollowUpModalOpen(true);
+              }}
+              className="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 shadow-sm transition"
+            >
+              <PhoneCall className="w-4 h-4 text-emerald-400" />
+              <span className="hidden sm:inline">Registrar Contacto</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Tab View Switcher */}
+        <div className="p-4 md:p-6 space-y-6">
+          {activeTab === 'dashboard' && (
+            <DashboardView
+              metrics={metrics}
+              prospects={prospects}
+              tasks={tasks}
+              followups={followups}
+              plans={plans}
+              onOpenProspect={(p) => setSelectedProspect(p)}
+              onOpenFollowUp={(p) => {
+                setFollowUpTarget(p);
+                setIsFollowUpModalOpen(true);
+              }}
+              onOpenWhatsApp={handleOpenWhatsApp}
+              setActiveTab={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'prospects' && (
+            <ProspectsView
+              prospects={prospects}
+              sellers={sellers}
+              plans={plans}
+              onSelectProspect={(p) => setSelectedProspect(p)}
+              onEditProspect={(p) => {
+                setEditingProspect(p);
+                setIsProspectModalOpen(true);
+              }}
+              onDeleteProspect={(id) => {
+                if (window.confirm('¿Deseas eliminar este prospecto?')) {
+                  setProspects(prospects.filter((p) => p.id !== id));
+                  showToast('Prospecto eliminado');
+                }
+              }}
+              onOpenFollowUp={(p) => {
+                setFollowUpTarget(p);
+                setIsFollowUpModalOpen(true);
+              }}
+              onOpenWhatsApp={handleOpenWhatsApp}
+              onNewProspect={() => {
+                setEditingProspect(null);
+                setIsProspectModalOpen(true);
+              }}
+            />
+          )}
+
+          {activeTab === 'followups' && (
+            <FollowUpsView
+              followups={followups}
+              prospects={prospects}
+              onNewFollowUp={() => {
+                setFollowUpTarget(null);
+                setIsFollowUpModalOpen(true);
+              }}
+              onOpenProspect={(pId) => {
+                const found = prospects.find((p) => p.id === pId);
+                if (found) setSelectedProspect(found);
+              }}
+            />
+          )}
+
+          {activeTab === 'tasks' && (
+            <TasksView
+              tasks={tasks}
+              setTasks={setTasks}
+              prospects={prospects}
+              sellers={sellers}
+              onNewTask={() => setIsTaskModalOpen(true)}
+              onOpenProspect={(pId) => {
+                const found = prospects.find((p) => p.id === pId);
+                if (found) setSelectedProspect(found);
+              }}
+            />
+          )}
+
+          {activeTab === 'clients' && (
+            <ClientsView
+              clients={clients}
+              familyMembers={familyMembers}
+              onNewClient={() => setIsClientModalOpen(true)}
+              onOpenWhatsApp={handleOpenWhatsApp}
+            />
+          )}
+
+          {activeTab === 'family' && (
+            <FamilyGroupView
+              familyMembers={familyMembers}
+              clients={clients}
+              prospects={prospects}
+              onNewFamilyMember={() => setIsFamilyModalOpen(true)}
+              onDeleteFamilyMember={(id) => {
+                setFamilyMembers(familyMembers.filter((f) => f.id !== id));
+                showToast('Integrante eliminado del grupo familiar');
+              }}
+            />
+          )}
+
+          {activeTab === 'cotizador' && (
+            <CotizadorView
+              plans={plans}
+              prospects={prospects}
+              onSaveQuoteToProspect={(prospectId, quoteData) => {
+                setProspects(
+                  prospects.map((p) =>
+                    p.id === prospectId
+                      ? {
+                          ...p,
+                          planInterest: quoteData.planName,
+                          peopleCount: quoteData.peopleCount,
+                          quotedValue: quoteData.monthlyValue,
+                          status: 'Cotizado',
+                          notes: `${p.notes || ''}\n[Cotización ${formatDate(new Date().toISOString())}]: ${quoteData.planName} (${quoteData.peopleCount} pers) - ${formatCOP(quoteData.monthlyValue)}/mes o ${formatCOP(quoteData.annualValue)}/año.`
+                        }
+                      : p
+                  )
+                );
+                showToast('Cotización guardada exitosamente en la ficha del prospecto');
+              }}
+              onOpenWhatsAppMessage={(quoteMsg, phone) => {
+                const clean = (phone || '').replace(/\D/g, '');
+                const fullPhone = clean.startsWith('57') ? clean : `57${clean}`;
+                window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(quoteMsg)}`, '_blank');
+              }}
+            />
+          )}
+
+          {activeTab === 'plans' && (
+            <PlansView
+              plans={plans}
+              setPlans={setPlans}
+              onNewPlan={() => {
+                setEditingPlan(null);
+                setIsPlanModalOpen(true);
+              }}
+              onEditPlan={(pl) => {
+                setEditingPlan(pl);
+                setIsPlanModalOpen(true);
+              }}
+            />
+          )}
+
+          {activeTab === 'reports' && (
+            <ReportsView
+              prospects={prospects}
+              clients={clients}
+              followups={followups}
+              sellers={sellers}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              prospectsCount={prospects.length}
+              clientsCount={clients.length}
+              onResetDemoData={() => {
+                if (window.confirm('¿Seguro que deseas reiniciar todos los datos a la muestra original?')) {
+                  setProspects(INITIAL_PROSPECTS);
+                  setFollowups(INITIAL_FOLLOWUPS);
+                  setTasks(INITIAL_TASKS);
+                  setClients(INITIAL_CLIENTS);
+                  setFamilyMembers(INITIAL_FAMILY);
+                  setPlans(INITIAL_PLANS);
+                  showToast('Datos reiniciados con éxito');
+                }
+              }}
+            />
+          )}
+        </div>
+      </main>
+
+      {/* --- MODAL: PROSPECT 360° DOSSIER / FICHA COMPLETA --- */}
+      {selectedProspect && (
+        <ProspectDetailModal
+          prospect={selectedProspect}
+          onClose={() => setSelectedProspect(null)}
+          followups={followups.filter((f) => f.prospectId === selectedProspect.id)}
+          tasks={tasks.filter((t) => t.prospectId === selectedProspect.id)}
+          family={familyMembers.filter((f) => f.ownerId === selectedProspect.id)}
+          onAddFollowUp={() => {
+            setFollowUpTarget(selectedProspect);
+            setIsFollowUpModalOpen(true);
+          }}
+          onAddTask={() => setIsTaskModalOpen(true)}
+          onAddFamily={() => setIsFamilyModalOpen(true)}
+          onEdit={() => {
+            setEditingProspect(selectedProspect);
+            setIsProspectModalOpen(true);
+          }}
+          onConvertToClient={() => handleConvertToClient(selectedProspect)}
+          onOpenWhatsApp={handleOpenWhatsApp}
+        />
+      )}
+
+      {/* --- MODAL: CREAR / EDITAR PROSPECTO --- */}
+      {isProspectModalOpen && (
+        <ProspectFormModal
+          isOpen={isProspectModalOpen}
+          initialData={editingProspect}
+          sellers={sellers}
+          plans={plans}
+          onClose={() => {
+            setIsProspectModalOpen(false);
+            setEditingProspect(null);
+          }}
+          onSave={(data) => {
+            if (editingProspect) {
+              setProspects(prospects.map((p) => (p.id === editingProspect.id ? { ...p, ...data } : p)));
+              showToast('Prospecto actualizado correctamente');
+              if (selectedProspect && selectedProspect.id === editingProspect.id) {
+                setSelectedProspect({ ...selectedProspect, ...data });
+              }
+            } else {
+              const newP = {
+                ...data,
+                id: `PROSP-${Date.now().toString().slice(-4)}`,
+                createdAt: new Date().toISOString().split('T')[0],
+                lastContact: new Date().toISOString().split('T')[0]
+              };
+              setProspects([newP, ...prospects]);
+              showToast('Nuevo prospecto registrado');
+            }
+            setIsProspectModalOpen(false);
+            setEditingProspect(null);
+          }}
+        />
+      )}
+
+      {/* --- MODAL: REGISTRAR SEGUIMIENTO / CONTACTO --- */}
+      {isFollowUpModalOpen && (
+        <FollowUpFormModal
+          isOpen={isFollowUpModalOpen}
+          prospects={prospects}
+          targetProspect={followUpTarget}
+          sellers={sellers}
+          onClose={() => {
+            setIsFollowUpModalOpen(false);
+            setFollowUpTarget(null);
+          }}
+          onSave={(followData) => {
+            const newFol = {
+              id: `FOL-${Date.now()}`,
+              ...followData
+            };
+            setFollowups([newFol, ...followups]);
+
+            // Automatically update Prospect's lastContact and nextFollowUp date
+            if (followData.prospectId) {
+              setProspects(
+                prospects.map((p) => {
+                  if (p.id === followData.prospectId) {
+                    let newStatus = p.status;
+                    if (followData.result === 'Venta') newStatus = 'Venta realizada';
+                    else if (followData.result === 'No interesado') newStatus = 'No interesado';
+                    else if (followData.result === 'Solicita cotización') newStatus = 'Cotizado';
+                    else if (followData.result === 'Interesado') newStatus = 'Interesado';
+                    else if (followData.result === 'Contestó') newStatus = 'Contactado';
+
+                    return {
+                      ...p,
+                      lastContact: followData.date,
+                      nextFollowUp: followData.nextFollowUpDate || p.nextFollowUp,
+                      status: newStatus
+                    };
+                  }
+                  return p;
+                })
+              );
+            }
+
+            showToast('Seguimiento guardado exitosamente');
+            setIsFollowUpModalOpen(false);
+            setFollowUpTarget(null);
+          }}
+        />
+      )}
+
+      {/* --- MODAL: CREAR TAREA --- */}
+      {isTaskModalOpen && (
+        <TaskFormModal
+          isOpen={isTaskModalOpen}
+          prospects={prospects}
+          sellers={sellers}
+          onClose={() => setIsTaskModalOpen(false)}
+          onSave={(taskData) => {
+            const newTask = {
+              id: `TSK-${Date.now().toString().slice(-4)}`,
+              status: 'Pendiente',
+              ...taskData
+            };
+            setTasks([newTask, ...tasks]);
+            showToast('Tarea programada con éxito');
+            setIsTaskModalOpen(false);
+          }}
+        />
+      )}
+
+      {/* --- MODAL: CREAR CLIENTE --- */}
+      {isClientModalOpen && (
+        <ClientFormModal
+          isOpen={isClientModalOpen}
+          plans={plans}
+          sellers={sellers}
+          onClose={() => setIsClientModalOpen(false)}
+          onSave={(clientData) => {
+            const newClient = {
+              id: `CLI-${Date.now().toString().slice(-4)}`,
+              saleDate: new Date().toISOString().split('T')[0],
+              paymentStatus: 'Al día',
+              ...clientData
+            };
+            setClients([newClient, ...clients]);
+            showToast('Cliente guardado exitosamente');
+            setIsClientModalOpen(false);
+          }}
+        />
+      )}
+
+      {/* --- MODAL: AGREGAR INTEGRANTE FAMILIAR --- */}
+      {isFamilyModalOpen && (
+        <FamilyMemberFormModal
+          isOpen={isFamilyModalOpen}
+          clients={clients}
+          prospects={prospects}
+          onClose={() => setIsFamilyModalOpen(false)}
+          onSave={(memberData) => {
+            const newMem = {
+              id: `FAM-${Date.now().toString().slice(-4)}`,
+              ...memberData
+            };
+            setFamilyMembers([newMem, ...familyMembers]);
+            showToast('Integrante agregado al grupo familiar');
+            setIsFamilyModalOpen(false);
+          }}
+        />
+      )}
+
+      {/* --- MODAL: EDITAR PLAN --- */}
+      {isPlanModalOpen && (
+        <PlanFormModal
+          isOpen={isPlanModalOpen}
+          initialPlan={editingPlan}
+          onClose={() => {
+            setIsPlanModalOpen(false);
+            setEditingPlan(null);
+          }}
+          onSave={(planData) => {
+            if (editingPlan) {
+              setPlans(plans.map((p) => (p.id === editingPlan.id ? { ...p, ...planData } : p)));
+              showToast('Plan y tarifa actualizados');
+            } else {
+              const newP = {
+                id: `PL-${(plans.length + 1).toString().padStart(2, '0')}`,
+                ...planData
+              };
+              setPlans([...plans, newP]);
+              showToast('Nuevo plan agregado');
+            }
+            setIsPlanModalOpen(false);
+            setEditingPlan(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 1. DASHBOARD VIEW (EXPERIENCIA DEL VENDEDOR)
+// ==========================================
+function DashboardView({
+  metrics,
+  prospects,
+  tasks,
+  followups,
+  plans,
+  onOpenProspect,
+  onOpenFollowUp,
+  onOpenWhatsApp,
+  setActiveTab
+}) {
+  const [dateFilter, setDateFilter] = useState('mes');
+
+  return (
+    <div className="space-y-6">
+      {/* SECCIÓN DESTACADA: ¿A QUIÉN DEBO CONTACTAR HOY? */}
+      <div className="bg-gradient-to-r from-emerald-900 via-slate-900 to-emerald-950 text-white rounded-2xl p-5 shadow-xl border border-emerald-800/40">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-emerald-800/60 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 shadow-inner">
+              <Flame className="w-7 h-7 animate-bounce" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-lg font-extrabold text-white tracking-wide">
+                  SEGUIMIENTOS PRIORITARIOS PARA HOY
+                </h3>
+                <span className="bg-amber-500 text-slate-950 text-xs font-black px-2.5 py-0.5 rounded-full">
+                  {metrics.hoySeguimientos.length} CONTACTOS
+                </span>
+              </div>
+              <p className="text-xs text-emerald-300">
+                Contacta a estos prospectos hoy para mantener activa la oportunidad de venta.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setActiveTab('prospects')}
+            className="text-xs font-bold text-emerald-300 hover:text-white bg-emerald-800/40 hover:bg-emerald-700/50 px-3.5 py-2 rounded-lg border border-emerald-700/50 flex items-center gap-1.5 transition self-start md:self-auto"
+          >
+            Ver todos los prospectos <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Lista Rápida de Acción para Hoy */}
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {metrics.hoySeguimientos.length === 0 ? (
+            <div className="col-span-full py-6 text-center text-slate-400 text-xs bg-slate-900/40 rounded-xl border border-dashed border-slate-700">
+              🎉 ¡Excelente! No tienes seguimientos pendientes programados para hoy. Revisa los prospectos sin seguimiento.
+            </div>
+          ) : (
+            metrics.hoySeguimientos.map((p) => (
+              <div
+                key={p.id}
+                className="bg-slate-800/90 hover:bg-slate-800 border border-emerald-700/40 rounded-xl p-3.5 flex flex-col justify-between transition-all hover:border-emerald-500 shadow-md"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-400">{p.id}</span>
+                    <span className="text-[11px] font-semibold bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-700">
+                      {p.status}
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-white text-sm mt-1 truncate">{p.name}</h4>
+                  <p className="text-xs text-slate-300 mt-0.5 line-clamp-1">
+                    Plan: <span className="text-emerald-200">{p.planInterest}</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400 italic mt-1 line-clamp-1">"{p.notes || 'Sin notas'}"</p>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-slate-700/60 flex items-center justify-between gap-1.5">
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={() => onOpenWhatsApp(p.whatsapp, p.name)}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 shadow transition"
+                      title="Escribir a WhatsApp"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">WhatsApp</span>
+                    </button>
+                    <button
+                      onClick={() => onOpenFollowUp(p)}
+                      className="bg-slate-700 hover:bg-slate-600 text-slate-200 p-1.5 rounded-lg text-xs font-bold flex items-center gap-1 shadow transition"
+                      title="Registrar llamada / contacto"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="hidden sm:inline">Llamar</span>
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => onOpenProspect(p)}
+                    className="text-xs text-slate-300 hover:text-white font-semibold flex items-center gap-0.5 p-1"
+                  >
+                    Ficha <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* ALERTA: PROSPECTOS SIN SEGUIMIENTO O VENCIDOS */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Vencidos */}
+        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 flex items-start justify-between">
+          <div className="flex gap-3">
+            <div className="p-2 bg-rose-100 text-rose-600 rounded-lg">
+              <AlertCircle className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="font-bold text-rose-900 text-sm">Seguimientos Vencidos</h4>
+              <p className="text-xs text-rose-700 mt-0.5">
+                Hay {metrics.vencidosSeguimientos.length} prospectos cuya fecha de contacto ya pasó.
+              </p>
+              {metrics.vencidosSeguimientos.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {metrics.vencidosSeguimientos.slice(0, 3).map((vp) => (
+                    <button
+                      key={vp.id}
+                      onClick={() => onOpenProspect(vp)}
+                      className="text-[11px] bg-white border border-rose-300 text-rose-800 font-semibold px-2 py-0.5 rounded shadow-sm hover:bg-rose-100"
+                    >
+                      {vp.name} ({formatDate(vp.nextFollowUp)})
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <span className="text-lg font-extrabold text-rose-600">{metrics.vencidosSeguimientos.length}</span>
+        </div>
+
+        {/* Sin seguimiento programado */}
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start justify-between">
+          <div className="flex gap-3">
+            <div className="p-2 bg-amber-100 text-amber-700 rounded-lg">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="font-bold text-amber-900 text-sm">Prospectos Sin Próximo Seguimiento</h4>
+              <p className="text-xs text-amber-800 mt-0.5">
+                {metrics.sinSeguimiento} prospectos activos no tienen fecha programada. ¡Riesgo de pérdida!
+              </p>
+            </div>
+          </div>
+          <span className="text-lg font-extrabold text-amber-700">{metrics.sinSeguimiento}</span>
+        </div>
+      </div>
+
+      {/* KPI METRIC CARDS */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        {[
+          { label: 'Prospectos Totales', val: metrics.total, color: 'text-slate-900', bg: 'bg-white', icon: Users },
+          { label: 'Nuevos / Por Contactar', val: metrics.nuevos, color: 'text-blue-600', bg: 'bg-blue-50/70', icon: UserPlus },
+          { label: 'En Contacto / Interés', val: metrics.interesados, color: 'text-amber-600', bg: 'bg-amber-50/70', icon: Flame },
+          { label: 'Cotizaciones Enviadas', val: metrics.cotizados, color: 'text-indigo-600', bg: 'bg-indigo-50/70', icon: Calculator },
+          { label: 'Ventas Cerradas', val: metrics.ventas, color: 'text-emerald-700', bg: 'bg-emerald-50', icon: Award },
+          { label: 'Tasa de Conversión', val: `${metrics.conversionRate}%`, color: 'text-emerald-600', bg: 'bg-slate-900 text-white', icon: TrendingUp }
+        ].map((kpi, idx) => {
+          const Icon = kpi.icon;
+          const isDark = kpi.bg.includes('text-white');
+          return (
+            <div
+              key={idx}
+              className={`${kpi.bg} p-4 rounded-xl border border-slate-200/80 shadow-sm flex flex-col justify-between`}
+            >
+              <div className="flex items-center justify-between">
+                <span className={`text-[11px] font-bold ${isDark ? 'text-emerald-400' : 'text-slate-500'} uppercase`}>
+                  {kpi.label}
+                </span>
+                <Icon className={`w-4 h-4 ${isDark ? 'text-emerald-400' : 'text-slate-400'}`} />
+              </div>
+              <div className={`text-2xl font-black mt-2 ${kpi.color}`}>{kpi.val}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* GRAFICOS VISUALES & EMBUDO COMERCIAL */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Embudo Comercial */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-emerald-600" />
+              Embudo Comercial de Conversión
+            </h3>
+            <span className="text-xs text-slate-400">Total: {prospects.length}</span>
+          </div>
+
+          <div className="space-y-3 my-4">
+            {[
+              { stage: '1. Nuevos Leads', count: metrics.nuevos, total: prospects.length, color: 'bg-blue-500' },
+              { stage: '2. Contactados', count: metrics.contactados, total: prospects.length, color: 'bg-teal-500' },
+              { stage: '3. Interesados / Cotizados', count: metrics.interesados + metrics.cotizados, total: prospects.length, color: 'bg-amber-500' },
+              { stage: '4. Ventas Realizadas', count: metrics.ventas, total: prospects.length, color: 'bg-emerald-600' }
+            ].map((f, i) => {
+              const pct = prospects.length > 0 ? ((f.count / prospects.length) * 100).toFixed(0) : 0;
+              return (
+                <div key={i} className="space-y-1">
+                  <div className="flex justify-between text-xs font-semibold text-slate-700">
+                    <span>{f.stage}</span>
+                    <span>
+                      {f.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                    <div className={`h-full ${f.color} rounded-full transition-all duration-500`} style={{ width: `${Math.max(pct, 5)}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-slate-600 font-medium">Efectividad Global:</span>
+            <span className="font-extrabold text-emerald-700 text-sm">{metrics.conversionRate}% Cierre</span>
+          </div>
+        </div>
+
+        {/* Fuentes de Prospectos */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-600" />
+              Origen / Fuentes de Contacto
+            </h3>
+          </div>
+
+          <div className="space-y-3 my-4">
+            {['WhatsApp', 'Campaña Facebook', 'Llamada Entrante', 'Referido', 'Campaña Google', 'Feria Empresarial'].map((source) => {
+              const count = prospects.filter((p) => p.source === source).length;
+              const pct = prospects.length > 0 ? ((count / prospects.length) * 100).toFixed(0) : 0;
+              return (
+                <div key={source} className="flex items-center justify-between text-xs">
+                  <span className="text-slate-700 font-medium w-36 truncate">{source}</span>
+                  <div className="flex-1 mx-3 bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div className="bg-emerald-600 h-full rounded-full" style={{ width: `${pct}%` }} />
+                  </div>
+                  <span className="text-slate-500 font-bold w-12 text-right">{count} ({pct}%)</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="text-[11px] text-slate-400 text-center">
+            Los canales digitales (WhatsApp y Campañas) representan la mayor afluencia.
+          </div>
+        </div>
+
+        {/* Tareas y Compromisos Pendientes */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <CheckSquare className="w-4 h-4 text-emerald-600" />
+              Compromisos & Tareas Activas
+            </h3>
+            <span className="text-xs font-bold text-emerald-700">{tasks.filter((t) => t.status !== 'Completada').length} pendientes</span>
+          </div>
+
+          <div className="space-y-2.5 my-3 overflow-y-auto max-h-52">
+            {tasks.filter((t) => t.status !== 'Completada').slice(0, 4).map((t) => (
+              <div key={t.id} className="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200/80 text-xs flex items-start justify-between">
+                <div>
+                  <p className="font-semibold text-slate-800 line-clamp-1">{t.title}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Para: <span className="font-medium text-emerald-700">{t.prospectName}</span> • {formatDate(t.date)}
+                  </p>
+                </div>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                    t.priority === 'Alta' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {t.priority}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setActiveTab('tasks')}
+            className="w-full text-center text-xs text-emerald-700 font-bold py-2 bg-emerald-50 hover:bg-emerald-100 rounded-xl transition"
+          >
+            Administrar Todas las Tareas →
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 2. PROSPECTOS (TABLA, FILTROS Y BÚSQUEDA)
+// ==========================================
+function ProspectsView({
+  prospects,
+  sellers,
+  plans,
+  onSelectProspect,
+  onEditProspect,
+  onDeleteProspect,
+  onOpenFollowUp,
+  onOpenWhatsApp,
+  onNewProspect
+}) {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sellerFilter, setSellerFilter] = useState('ALL');
+  const [viewMode, setViewMode] = useState('table'); // 'table' or 'cards'
+
+  // Filtered & Sorted
+  const filtered = useMemo(() => {
+    return prospects.filter((p) => {
+      const matchSearch =
+        p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.phone.includes(searchTerm) ||
+        p.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (p.city && p.city.toLowerCase().includes(searchTerm.toLowerCase()));
+
+      const matchStatus = statusFilter === 'ALL' || p.status === statusFilter;
+      const matchSeller = sellerFilter === 'ALL' || p.seller === sellerFilter;
+
+      return matchSearch && matchStatus && matchSeller;
+    });
+  }, [prospects, searchTerm, statusFilter, sellerFilter]);
+
+  const getStatusBadge = (status) => {
+    const styles = {
+      Nuevo: 'bg-blue-100 text-blue-800 border-blue-200',
+      Contactado: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+      'No contesta': 'bg-slate-100 text-slate-700 border-slate-300',
+      Interesado: 'bg-amber-100 text-amber-800 border-amber-300',
+      Cotizado: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+      Seguimiento: 'bg-purple-100 text-purple-800 border-purple-200',
+      Negociación: 'bg-orange-100 text-orange-800 border-orange-200',
+      'Venta realizada': 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold',
+      'Venta perdida': 'bg-rose-100 text-rose-800 border-rose-200',
+      'No interesado': 'bg-gray-100 text-gray-700 border-gray-200'
+    };
+    return (
+      <span className={`text-[11px] px-2.5 py-0.5 rounded-full border font-semibold ${styles[status] || 'bg-slate-100 text-slate-800'}`}>
+        {status}
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Controls Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
+        <div className="flex flex-1 flex-col sm:flex-row gap-2.5 w-full md:w-auto">
+          {/* Search Input */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Buscar por nombre, teléfono, ID o zona..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          {/* Status Filter */}
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+          >
+            <option value="ALL">Todos los Estados ({prospects.length})</option>
+            <option value="Nuevo">Nuevos</option>
+            <option value="Contactado">Contactados</option>
+            <option value="Interesado">Interesados</option>
+            <option value="Cotizado">Cotizados</option>
+            <option value="Seguimiento">En Seguimiento</option>
+            <option value="Negociación">Negociación</option>
+            <option value="Venta realizada">Venta Realizada</option>
+            <option value="Venta perdida">Venta Perdida</option>
+            <option value="No contesta">No Contesta</option>
+          </select>
+
+          {/* Seller Filter */}
+          <select
+            value={sellerFilter}
+            onChange={(e) => setSellerFilter(e.target.value)}
+            className="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+          >
+            <option value="ALL">Todos los Vendedores</option>
+            {sellers.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2 self-end md:self-auto">
+          <div className="bg-slate-100 p-0.5 rounded-lg border border-slate-200 flex text-xs">
+            <button
+              onClick={() => setViewMode('table')}
+              className={`px-3 py-1.5 rounded-md font-semibold ${viewMode === 'table' ? 'bg-white shadow text-slate-800' : 'text-slate-500'}`}
+            >
+              Tabla
+            </button>
+            <button
+              onClick={() => setViewMode('cards')}
+              className={`px-3 py-1.5 rounded-md font-semibold ${viewMode === 'cards' ? 'bg-white shadow text-slate-800' : 'text-slate-500'}`}
+            >
+              Tarjetas
+            </button>
+          </div>
+
+          <button
+            onClick={onNewProspect}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+          >
+            <Plus className="w-4 h-4" />
+            Crear Prospecto
+          </button>
+        </div>
+      </div>
+
+      {/* TABLE VIEW */}
+      {viewMode === 'table' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider">
+                <tr>
+                  <th className="py-3 px-4 font-bold">Prospecto / ID</th>
+                  <th className="py-3 px-3 font-bold">Contacto</th>
+                  <th className="py-3 px-3 font-bold">Plan / Cotizado</th>
+                  <th className="py-3 px-3 font-bold">Estado</th>
+                  <th className="py-3 px-3 font-bold">Asesor</th>
+                  <th className="py-3 px-3 font-bold">Próx. Seguimiento</th>
+                  <th className="py-3 px-4 font-bold text-right">Acciones Rápidas</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
+                      No se encontraron prospectos con los filtros seleccionados.
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((p) => {
+                    const isTodayFollow = isToday(p.nextFollowUp);
+                    const isOver = isOverdue(p.nextFollowUp) && p.status !== 'Venta realizada';
+
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3 px-4">
+                          <button
+                            onClick={() => onSelectProspect(p)}
+                            className="font-bold text-slate-900 hover:text-emerald-700 text-left block"
+                          >
+                            {p.name}
+                          </button>
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                            <span className="font-mono text-emerald-800">{p.id}</span> • {p.city || 'Bogotá'}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3">
+                          <div className="font-medium text-slate-700">{p.phone}</div>
+                          <div className="text-[11px] text-slate-400 truncate max-w-[140px]">{p.email || 'Sin correo'}</div>
+                        </td>
+
+                        <td className="py-3 px-3">
+                          <div className="font-semibold text-slate-800 truncate max-w-[160px]">
+                            {p.planInterest || 'Por definir'}
+                          </div>
+                          <div className="text-[11px] text-emerald-700 font-bold">
+                            {p.quotedValue ? `${formatCOP(p.quotedValue)}/mes` : 'Sin cotizar'} ({p.peopleCount || 1} pers.)
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3">{getStatusBadge(p.status)}</td>
+
+                        <td className="py-3 px-3">
+                          <span className="text-slate-700 font-medium">{p.seller}</span>
+                          <div className="text-[10px] text-slate-400">{p.source}</div>
+                        </td>
+
+                        <td className="py-3 px-3">
+                          {p.nextFollowUp ? (
+                            <span
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1 w-fit ${
+                                isOver
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : isTodayFollow
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              <Calendar className="w-3 h-3" />
+                              {formatDate(p.nextFollowUp)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px] italic">Sin programar</span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => onOpenWhatsApp(p.whatsapp, p.name)}
+                              className="p-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg transition"
+                              title="Abrir WhatsApp"
+                            >
+                              <MessageSquare className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onOpenFollowUp(p)}
+                              className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
+                              title="Registrar llamada"
+                            >
+                              <PhoneCall className="w-4 h-4 text-amber-600" />
+                            </button>
+                            <button
+                              onClick={() => onSelectProspect(p)}
+                              className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
+                              title="Ver Ficha 360°"
+                            >
+                              <Eye className="w-4 h-4 text-blue-600" />
+                            </button>
+                            <button
+                              onClick={() => onEditProspect(p)}
+                              className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
+                              title="Editar"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onDeleteProspect(p.id)}
+                              className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg transition"
+                              title="Eliminar"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* CARDS GRID VIEW */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map((p) => (
+            <div
+              key={p.id}
+              className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs text-emerald-800 font-bold">{p.id}</span>
+                  {getStatusBadge(p.status)}
+                </div>
+
+                <h3 className="font-bold text-slate-900 text-sm mt-2">{p.name}</h3>
+                <p className="text-xs text-slate-500">{p.phone} • {p.city}</p>
+
+                <div className="mt-3 p-2.5 bg-slate-50 rounded-xl text-xs space-y-1">
+                  <div className="text-slate-700 font-semibold">{p.planInterest}</div>
+                  <div className="text-emerald-700 font-bold">
+                    Cotizado: {p.quotedValue ? formatCOP(p.quotedValue) : '$0'} / mes
+                  </div>
+                  <div className="text-slate-400 text-[11px]">Asignado a: {p.seller}</div>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={() => onOpenWhatsApp(p.whatsapp, p.name)}
+                    className="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs"
+                    title="WhatsApp"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => onOpenFollowUp(p)}
+                    className="p-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs"
+                    title="Registrar llamada"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <button
+                  onClick={() => onSelectProspect(p)}
+                  className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                >
+                  Ver Ficha Completa <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 3. FICHA DEL PROSPECTO 360° (MODAL VISTA DETALLE)
+// ==========================================
+function ProspectDetailModal({
+  prospect,
+  onClose,
+  followups,
+  tasks,
+  family,
+  onAddFollowUp,
+  onAddTask,
+  onAddFamily,
+  onEdit,
+  onConvertToClient,
+  onOpenWhatsApp
+}) {
+  const [activeDossierTab, setActiveDossierTab] = useState('timeline');
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+        {/* Header Ficha */}
+        <div className="bg-gradient-to-r from-slate-900 to-emerald-950 text-white p-5 flex items-start justify-between">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-black text-xl shadow-lg">
+              {prospect.name.charAt(0)}
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-lg font-bold text-white">{prospect.name}</h2>
+                <span className="text-xs font-mono bg-emerald-900 text-emerald-300 px-2 py-0.5 rounded border border-emerald-700">
+                  {prospect.id}
+                </span>
+                <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-semibold">
+                  Estado: {prospect.status}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-1">
+                {prospect.city || 'Bogotá'} • {prospect.age ? `${prospect.age} años` : ''} • Origen: {prospect.source} • Asesor: <span className="text-emerald-400 font-semibold">{prospect.seller}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {prospect.status !== 'Venta realizada' && (
+              <button
+                onClick={onConvertToClient}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-lg shadow-emerald-900/60 transition"
+              >
+                <Award className="w-4 h-4" />
+                Cerrar Venta
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Action bar & Contact Shortcuts */}
+        <div className="bg-slate-100 border-b border-slate-200 px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-4 text-slate-700">
+            <span className="flex items-center gap-1 font-semibold">
+              <Phone className="w-3.5 h-3.5 text-emerald-600" /> {prospect.phone}
+            </span>
+            <span className="flex items-center gap-1">
+              <Mail className="w-3.5 h-3.5 text-slate-400" /> {prospect.email || 'Sin correo'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => onOpenWhatsApp(prospect.whatsapp, prospect.name)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1"
+            >
+              <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
+            </button>
+            <button
+              onClick={onAddFollowUp}
+              className="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-amber-400" /> + Registrar Contacto
+            </button>
+            <button
+              onClick={onEdit}
+              className="bg-white hover:bg-slate-200 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-300"
+            >
+              <Edit className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Dossier Tabs */}
+        <div className="border-b border-slate-200 px-5 flex gap-4 text-xs font-semibold">
+          {[
+            { id: 'timeline', label: `Línea de Tiempo & Contactos (${followups.length})` },
+            { id: 'data', label: 'Datos del Prospecto & Notas' },
+            { id: 'family', label: `Grupo Familiar (${family.length})` },
+            { id: 'tasks', label: `Tareas Asignadas (${tasks.length})` }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveDossierTab(tab.id)}
+              className={`py-3 border-b-2 transition ${
+                activeDossierTab === tab.id
+                  ? 'border-emerald-600 text-emerald-800 font-bold'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Dossier Body Content */}
+        <div className="p-5 overflow-y-auto flex-1 space-y-4">
+          {/* TAB 1: TIMELINE DE CONTACTOS */}
+          {activeDossierTab === 'timeline' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Historial Cronológico de Interacciones
+                </h4>
+                <button
+                  onClick={onAddFollowUp}
+                  className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Nuevo Registro
+                </button>
+              </div>
+
+              {followups.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No hay interacciones registradas aún. Haz clic en "Registrar Contacto" para registrar una llamada o mensaje de WhatsApp.
+                </div>
+              ) : (
+                <div className="relative pl-6 border-l-2 border-emerald-200 space-y-6 my-2">
+                  {followups.map((fol) => (
+                    <div key={fol.id} className="relative group">
+                      {/* Timeline dot */}
+                      <div className="absolute -left-[31px] top-1.5 w-4 h-4 rounded-full bg-emerald-600 border-2 border-white shadow flex items-center justify-center text-white text-[8px]" />
+
+                      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs">
+                        <div className="flex items-center justify-between flex-wrap gap-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-900 flex items-center gap-1">
+                              {fol.type === 'WhatsApp' && <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />}
+                              {fol.type === 'Llamada' && <PhoneCall className="w-3.5 h-3.5 text-blue-600" />}
+                              {fol.type}
+                            </span>
+                            <span className="text-slate-400">•</span>
+                            <span className="font-semibold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
+                              Resultado: {fol.result}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400">
+                            {formatDate(fol.date)} - {fol.time} (por {fol.seller})
+                          </span>
+                        </div>
+
+                        <p className="text-slate-700 mt-2 font-normal leading-relaxed">{fol.comments}</p>
+
+                        {fol.nextFollowUpDate && (
+                          <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex items-center gap-1 text-[11px] text-slate-500">
+                            <Calendar className="w-3 h-3 text-emerald-600" />
+                            Próximo contacto acordado: <strong className="text-slate-800">{formatDate(fol.nextFollowUpDate)}</strong>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: DATOS DEL PROSPECTO & COTIZACIÓN */}
+          {activeDossierTab === 'data' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+                <h4 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] border-b pb-1">
+                  Información Personal
+                </h4>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-slate-400 block">Nombre Completo:</span>
+                    <strong className="text-slate-800">{prospect.name}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Edad:</span>
+                    <strong className="text-slate-800">{prospect.age || 'No registra'} años</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Ciudad / Zona:</span>
+                    <strong className="text-slate-800">{prospect.city || 'Bogotá'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Fecha Registro:</span>
+                    <strong className="text-slate-800">{formatDate(prospect.createdAt)}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Canal de Origen:</span>
+                    <strong className="text-slate-800">{prospect.source}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Vendedor Asignado:</span>
+                    <strong className="text-emerald-700 font-bold">{prospect.seller}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+                <h4 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] border-b pb-1">
+                  Interés Comercial & Cotización
+                </h4>
+                <div>
+                  <span className="text-slate-400 block">Plan de Interés:</span>
+                  <strong className="text-slate-900 text-sm">{prospect.planInterest || 'Por definir'}</strong>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-slate-400 block">Personas en Plan:</span>
+                    <strong className="text-slate-800">{prospect.peopleCount || 1} personas</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block">Valor Mensual Cotizado:</span>
+                    <strong className="text-emerald-700 font-bold text-sm">
+                      {prospect.quotedValue ? formatCOP(prospect.quotedValue) : '$0'}
+                    </strong>
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-400 block">Nivel de Interés:</span>
+                  <span
+                    className={`font-bold px-2 py-0.5 rounded text-[10px] ${
+                      prospect.interestLevel === 'Alto'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {prospect.interestLevel || 'Medio'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="col-span-full bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <h4 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-1">
+                  Observaciones Comerciales
+                </h4>
+                <p className="text-slate-700 whitespace-pre-wrap">{prospect.notes || 'Sin observaciones registradas.'}</p>
+                {prospect.lossReason && (
+                  <div className="mt-2 p-2 bg-rose-50 border border-rose-200 rounded text-rose-800 font-medium">
+                    ⚠️ Motivo de pérdida: {prospect.lossReason}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: GRUPO FAMILIAR DEL PROSPECTO */}
+          {activeDossierTab === 'family' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Beneficiarios Familiares Postulados
+                </h4>
+                <button
+                  onClick={onAddFamily}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Agregar Integrante
+                </button>
+              </div>
+
+              {family.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No hay familiares registrados para este prospecto. Registra a los beneficiarios para completar la propuesta.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {family.map((f) => (
+                    <div key={f.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-start">
+                      <div>
+                        <span className="font-bold text-slate-900 text-sm">{f.name}</span>
+                        <div className="text-slate-500 mt-0.5">
+                          Parentesco: <strong className="text-emerald-700">{f.relationship}</strong> • {f.age} años
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-1">Doc: {f.docNumber || 'Por solicitar'}</div>
+                      </div>
+                      <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px]">
+                        {f.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 4: TAREAS ASIGNADAS */}
+          {activeDossierTab === 'tasks' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Tareas Programadas para este Prospecto
+                </h4>
+                <button
+                  onClick={onAddTask}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Nueva Tarea
+                </button>
+              </div>
+
+              {tasks.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No hay tareas pendientes. Programa recordatorios de llamada o visitas.
+                </div>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {tasks.map((t) => (
+                    <div key={t.id} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                      <div>
+                        <strong className="text-slate-900">{t.title}</strong>
+                        <div className="text-slate-500 text-[11px] mt-0.5">
+                          Fecha: {formatDate(t.date)} - {t.time} • Responsable: {t.seller}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          t.status === 'Completada' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs">
+          <div className="text-slate-500">
+            Último contacto: <strong className="text-slate-700">{formatDate(prospect.lastContact)}</strong>
+          </div>
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl transition"
+          >
+            Cerrar Ficha
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 4. SEGUIMIENTOS (HISTORIAL & REGISTRO)
+// ==========================================
+function FollowUpsView({ followups, prospects, onNewFollowUp, onOpenProspect }) {
+  const [filterType, setFilterType] = useState('ALL');
+
+  const filtered = useMemo(() => {
+    return followups.filter((f) => filterType === 'ALL' || f.type === filterType);
+  }, [followups, filterType]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-800">Bitácora de Contactos Comerciales</h3>
+          <p className="text-xs text-slate-500">Registro histórico de llamadas, WhatsApp y reuniones comerciales</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+            className="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="ALL">Todos los Canales</option>
+            <option value="Llamada">Llamadas</option>
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="Correo">Correo</option>
+            <option value="Videollamada">Videollamada</option>
+          </select>
+
+          <button
+            onClick={onNewFollowUp}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+          >
+            <Plus className="w-4 h-4" /> Registrar Contacto
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+              <tr>
+                <th className="py-3 px-4 font-bold">Fecha / Hora</th>
+                <th className="py-3 px-3 font-bold">Prospecto</th>
+                <th className="py-3 px-3 font-bold">Tipo</th>
+                <th className="py-3 px-3 font-bold">Resultado</th>
+                <th className="py-3 px-4 font-bold">Comentarios / Acuerdos</th>
+                <th className="py-3 px-3 font-bold">Próximo Contacto</th>
+                <th className="py-3 px-3 font-bold">Asesor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((fol) => (
+                <tr key={fol.id} className="hover:bg-slate-50 transition">
+                  <td className="py-3 px-4 whitespace-nowrap">
+                    <span className="font-bold text-slate-900">{formatDate(fol.date)}</span>
+                    <div className="text-[11px] text-slate-400">{fol.time}</div>
+                  </td>
+                  <td className="py-3 px-3">
+                    <button
+                      onClick={() => onOpenProspect(fol.prospectId)}
+                      className="font-bold text-emerald-800 hover:underline text-left block"
+                    >
+                      {fol.prospectName}
+                    </button>
+                  </td>
+                  <td className="py-3 px-3">
+                    <span className="font-semibold text-slate-700 flex items-center gap-1">
+                      {fol.type === 'WhatsApp' ? <MessageSquare className="w-3.5 h-3.5 text-emerald-600" /> : <PhoneCall className="w-3.5 h-3.5 text-blue-600" />}
+                      {fol.type}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3">
+                    <span className="bg-slate-100 text-slate-800 font-bold px-2 py-0.5 rounded border border-slate-200 text-[11px]">
+                      {fol.result}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 max-w-xs text-slate-600">{fol.comments}</td>
+                  <td className="py-3 px-3">
+                    {fol.nextFollowUpDate ? (
+                      <span className="text-emerald-800 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        {formatDate(fol.nextFollowUpDate)}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 italic">No fijado</span>
+                    )}
+                  </td>
+                  <td className="py-3 px-3 font-medium text-slate-700">{fol.seller}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 5. TAREAS COMERCIALES (VENCIDAS, HOY, MAÑANA)
+// ==========================================
+function TasksView({ tasks, setTasks, prospects, sellers, onNewTask, onOpenProspect }) {
+  const toggleTaskStatus = (taskId) => {
+    setTasks(
+      tasks.map((t) =>
+        t.id === taskId
+          ? { ...t, status: t.status === 'Completada' ? 'Pendiente' : 'Completada' }
+          : t
+      )
+    );
+  };
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+  const overdueTasks = tasks.filter((t) => t.date < todayStr && t.status !== 'Completada');
+  const todayTasks = tasks.filter((t) => t.date === todayStr && t.status !== 'Completada');
+  const tomorrowTasks = tasks.filter((t) => t.date === tomorrowStr && t.status !== 'Completada');
+  const upcomingTasks = tasks.filter((t) => t.date > tomorrowStr && t.status !== 'Completada');
+  const completedTasks = tasks.filter((t) => t.status === 'Completada');
+
+  const renderTaskList = (list, emptyText) => {
+    if (list.length === 0) {
+      return <p className="text-xs text-slate-400 italic py-2">{emptyText}</p>;
+    }
+    return (
+      <div className="space-y-2">
+        {list.map((task) => (
+          <div
+            key={task.id}
+            className="p-3 bg-white rounded-xl border border-slate-200 shadow-sm hover:border-emerald-300 transition flex items-start justify-between gap-3 text-xs"
+          >
+            <div className="flex items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={task.status === 'Completada'}
+                onChange={() => toggleTaskStatus(task.id)}
+                className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              />
+              <div>
+                <h4 className={`font-bold text-slate-900 ${task.status === 'Completada' ? 'line-through text-slate-400' : ''}`}>
+                  {task.title}
+                </h4>
+                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
+                  <span>
+                    Prospecto:{' '}
+                    <button
+                      onClick={() => onOpenProspect(task.prospectId)}
+                      className="text-emerald-700 font-semibold hover:underline"
+                    >
+                      {task.prospectName}
+                    </button>
+                  </span>
+                  <span>•</span>
+                  <span>Hora: {task.time || 'Durante el día'}</span>
+                  <span>•</span>
+                  <span>Resp: {task.seller}</span>
+                </div>
+                {task.notes && <p className="text-[11px] text-slate-600 mt-1 italic">"{task.notes}"</p>}
+              </div>
+            </div>
+
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                task.priority === 'Alta'
+                  ? 'bg-rose-100 text-rose-700'
+                  : task.priority === 'Media'
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-blue-100 text-blue-700'
+              }`}
+            >
+              {task.priority}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <h3 className="text-sm font-bold text-slate-800">Organizador de Tareas y Compromisos</h3>
+          <p className="text-xs text-slate-500">Planifica tus llamadas, envíos de cotización y visitas comerciales</p>
+        </div>
+        <button
+          onClick={onNewTask}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+        >
+          <Plus className="w-4 h-4" /> Nueva Tarea
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* Tareas de Hoy */}
+        <div className="bg-emerald-50/60 rounded-2xl p-4 border border-emerald-200">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="font-bold text-emerald-950 text-sm flex items-center gap-2">
+              <Clock className="w-4 h-4 text-emerald-700" /> Tareas para Hoy
+            </h4>
+            <span className="text-xs font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">
+              {todayTasks.length}
+            </span>
+          </div>
+          {renderTaskList(todayTasks, 'No hay tareas programadas para hoy.')}
+        </div>
+
+        {/* Vencidas */}
+        <div className="bg-rose-50/60 rounded-2xl p-4 border border-rose-200">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="font-bold text-rose-950 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600" /> Tareas Vencidas
+            </h4>
+            <span className="text-xs font-black bg-rose-600 text-white px-2 py-0.5 rounded-full">
+              {overdueTasks.length}
+            </span>
+          </div>
+          {renderTaskList(overdueTasks, '¡Excelente! No tienes tareas vencidas.')}
+        </div>
+
+        {/* Para Mañana */}
+        <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-slate-600" /> Para Mañana
+            </h4>
+            <span className="text-xs font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">
+              {tomorrowTasks.length}
+            </span>
+          </div>
+          {renderTaskList(tomorrowTasks, 'No hay tareas programadas para mañana.')}
+        </div>
+
+        {/* Próximas */}
+        <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-slate-600" /> Próximos Días
+            </h4>
+            <span className="text-xs font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded-full">
+              {upcomingTasks.length}
+            </span>
+          </div>
+          {renderTaskList(upcomingTasks, 'No hay tareas futuras registradas.')}
+        </div>
+      </div>
+
+      {/* Completadas */}
+      {completedTasks.length > 0 && (
+        <div className="bg-white rounded-2xl p-4 border border-slate-200">
+          <h4 className="font-bold text-slate-600 text-xs uppercase mb-3">
+            Tareas Completadas Recientemente ({completedTasks.length})
+          </h4>
+          {renderTaskList(completedTasks, '')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 6. CLIENTES ACTIVOS (COMPRAS REALIZADAS)
+// ==========================================
+function ClientsView({ clients, familyMembers, onNewClient, onOpenWhatsApp }) {
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const filtered = useMemo(() => {
+    return clients.filter(
+      (c) =>
+        c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        c.docNumber.includes(searchTerm) ||
+        c.phone.includes(searchTerm) ||
+        c.planName.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [clients, searchTerm]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative flex-1 w-full sm:w-auto">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="Buscar por titular, documento, plan o teléfono..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+
+        <button
+          onClick={onNewClient}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+        >
+          <UserPlus className="w-4 h-4" /> Registrar Cliente Directo
+        </button>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+              <tr>
+                <th className="py-3 px-4 font-bold">Titular / Documento</th>
+                <th className="py-3 px-3 font-bold">Contacto</th>
+                <th className="py-3 px-3 font-bold">Plan Adquirido</th>
+                <th className="py-3 px-3 font-bold">Valor / Cuota</th>
+                <th className="py-3 px-3 font-bold">Forma de Pago</th>
+                <th className="py-3 px-3 font-bold">Estado Pago</th>
+                <th className="py-3 px-3 font-bold">Vendedor</th>
+                <th className="py-3 px-4 font-bold text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((c) => (
+                <tr key={c.id} className="hover:bg-slate-50 transition">
+                  <td className="py-3 px-4">
+                    <div className="font-bold text-slate-900">{c.name}</div>
+                    <div className="text-[11px] text-slate-400">
+                      {c.docType || 'CC'} {c.docNumber} • ID: {c.id}
+                    </div>
+                  </td>
+                  <td className="py-3 px-3">
+                    <div className="font-medium text-slate-700">{c.phone}</div>
+                    <div className="text-[11px] text-slate-400">{c.email}</div>
+                  </td>
+                  <td className="py-3 px-3">
+                    <div className="font-semibold text-slate-800">{c.planName}</div>
+                    <div className="text-[11px] text-slate-500">Afiliado el {formatDate(c.saleDate)}</div>
+                  </td>
+                  <td className="py-3 px-3 font-bold text-emerald-700">
+                    {formatCOP(c.monthlyValue)} / mes
+                  </td>
+                  <td className="py-3 px-3 font-medium text-slate-700">{c.paymentMethod}</td>
+                  <td className="py-3 px-3">
+                    <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[11px]">
+                      {c.paymentStatus}
+                    </span>
+                  </td>
+                  <td className="py-3 px-3 text-slate-600">{c.seller}</td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      onClick={() => onOpenWhatsApp(c.whatsapp, c.name)}
+                      className="p-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg"
+                      title="Escribir al titular"
+                    >
+                      <MessageSquare className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 7. GRUPO FAMILIAR (TITULAR + BENEFICIARIOS)
+// ==========================================
+function FamilyGroupView({ familyMembers, clients, prospects, onNewFamilyMember, onDeleteFamilyMember }) {
+  const [filterOwner, setFilterOwner] = useState('ALL');
+
+  const filtered = useMemo(() => {
+    return familyMembers.filter((f) => filterOwner === 'ALL' || f.ownerId === filterOwner);
+  }, [familyMembers, filterOwner]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-800">Administración de Grupos Familiares</h3>
+          <p className="text-xs text-slate-500">Control de beneficiarios asegurados bajo cada plan exequial</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            value={filterOwner}
+            onChange={(e) => setFilterOwner(e.target.value)}
+            className="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500"
+          >
+            <option value="ALL">Todos los Titulares</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>{c.name} (Cliente)</option>
+            ))}
+            {prospects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name} (Prospecto)</option>
+            ))}
+          </select>
+
+          <button
+            onClick={onNewFamilyMember}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+          >
+            <Plus className="w-4 h-4" /> Agregar Beneficiario
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filtered.map((m) => (
+          <div key={m.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  {m.relationship}
+                </span>
+                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                  {m.status}
+                </span>
+              </div>
+
+              <h4 className="font-bold text-slate-900 text-sm mt-2">{m.name}</h4>
+              <p className="text-xs text-slate-500">Doc: {m.docNumber || 'Pendiente'}</p>
+
+              <div className="mt-3 p-2 bg-slate-50 rounded-xl text-xs space-y-1">
+                <div className="text-slate-600">
+                  Edad: <strong>{m.age} años</strong> • F. Nac: {formatDate(m.birthDate)}
+                </div>
+                <div className="text-slate-500 text-[11px] truncate">
+                  Titular: <strong className="text-slate-800">{m.ownerName}</strong>
+                </div>
+                {m.notes && <p className="text-slate-400 text-[10px] italic">"{m.notes}"</p>}
+              </div>
+            </div>
+
+            <div className="mt-3 pt-2 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={() => onDeleteFamilyMember(m.id)}
+                className="text-rose-600 hover:text-rose-800 p-1 text-xs font-semibold flex items-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Quitar
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 8. COTIZADOR INTERACTIVO (LOS OLIVOS)
+// ==========================================
+function CotizadorView({ plans, prospects, onSaveQuoteToProspect, onOpenWhatsAppMessage }) {
+  const [selectedPlanId, setSelectedPlanId] = useState(plans[1]?.id || plans[0]?.id);
+  const [numPeople, setNumPeople] = useState(4);
+  const [includePet, setIncludePet] = useState(false);
+  const [includeRepatriation, setIncludeRepatriation] = useState(false);
+  const [selectedProspectId, setSelectedProspectId] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId) || plans[0];
+
+  // Calculations
+  const baseMonthly = selectedPlan?.monthlyPrice || 42500;
+  const petCost = includePet ? 6500 : 0;
+  const repatCost = includeRepatriation ? 4900 : 0;
+  
+  const totalMonthly = baseMonthly + petCost + repatCost;
+  const totalAnnualFinanced = totalMonthly * 12;
+  const totalAnnualContado = Math.round(totalAnnualFinanced * 0.85); // 15% discount for annual cash payment
+  const totalSavings = totalAnnualFinanced - totalAnnualContado;
+
+  const quoteMessage = `🌟 *PROPUESTA COMERCIAL - LOS OLIVOS BOGOTÁ* 🌟\n\nEstimado(a) cliente,\nLe compartimos la cotización personalizada para su protección exequial:\n\n📌 *Plan:* ${selectedPlan?.name}\n👥 *Personas amparadas:* ${numPeople} integrantes\n${includePet ? '🐾 *Adicional:* Cobertura Mascotas incluida\n' : ''}${includeRepatriation ? '✈️ *Adicional:* Repatriación internacional incluida\n' : ''}\n💵 *VALOR MENSUAL:* ${formatCOP(totalMonthly)} / mes\n\n🎁 *OPCIÓN PAGO ANUAL (AHORRA 15%):*\n💰 *Valor Anual de Contado:* ${formatCOP(totalAnnualContado)}\n✨ *Ahorro total:* ${formatCOP(totalSavings)}\n\nBeneficios incluidos:\n${(selectedPlan?.benefits || []).map((b) => `• ${b}`).join('\n')}\n\n¿Desea que agendemos su afiliación hoy mismo?`;
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(quoteMessage);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 3000);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-emerald-100 text-emerald-800 rounded-xl">
+            <Calculator className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-slate-900">Cotizador Rápido de Previsión Exequial</h3>
+            <p className="text-xs text-slate-500">Calcula valores mensuales, anuales y ahorros para presentar al cliente al instante</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Parametrización */}
+        <div className="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-5">
+          <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wider border-b pb-2">
+            1. Configura la Propuesta
+          </h4>
+
+          {/* Selector de Plan */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-2">Selecciona el Plan:</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {plans.map((pl) => (
+                <button
+                  key={pl.id}
+                  onClick={() => {
+                    setSelectedPlanId(pl.id);
+                    setNumPeople(Math.max(pl.minPeople, Math.min(numPeople, pl.maxPeople)));
+                  }}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    selectedPlanId === pl.id
+                      ? 'border-emerald-600 bg-emerald-50/80 text-emerald-950 ring-2 ring-emerald-500/20'
+                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  <div className="font-bold text-xs">{pl.name}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">{pl.description}</div>
+                  <div className="text-xs font-black text-emerald-700 mt-2">{formatCOP(pl.monthlyPrice)} / mes</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Número de Personas */}
+          <div>
+            <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
+              <span>Número de Personas a Proteger:</span>
+              <span className="text-emerald-700 font-extrabold">{numPeople} personas</span>
+            </div>
+            <input
+              type="range"
+              min={selectedPlan?.minPeople || 1}
+              max={selectedPlan?.maxPeople || 7}
+              value={numPeople}
+              onChange={(e) => setNumPeople(Number(e.target.value))}
+              className="w-full accent-emerald-600"
+            />
+            <div className="flex justify-between text-[10px] text-slate-400">
+              <span>Mínimo: {selectedPlan?.minPeople || 1}</span>
+              <span>Máximo permitido: {selectedPlan?.maxPeople || 7} personas</span>
+            </div>
+          </div>
+
+          {/* Coberturas Adicionales */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-2">Módulos Opcionales:</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100">
+                <input
+                  type="checkbox"
+                  checked={includePet}
+                  onChange={(e) => setIncludePet(e.target.checked)}
+                  className="rounded text-emerald-600 focus:ring-emerald-500"
+                />
+                <div>
+                  <span className="font-bold text-slate-800">Protección Mascotas (+{formatCOP(6500)}/mes)</span>
+                  <p className="text-[10px] text-slate-500">Cremación y apoyo veterinario</p>
+                </div>
+              </label>
+
+              <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100">
+                <input
+                  type="checkbox"
+                  checked={includeRepatriation}
+                  onChange={(e) => setIncludeRepatriation(e.target.checked)}
+                  className="rounded text-emerald-600 focus:ring-emerald-500"
+                />
+                <div>
+                  <span className="font-bold text-slate-800">Repatriación Internacional (+{formatCOP(4900)}/mes)</span>
+                  <p className="text-[10px] text-slate-500">Traslado desde o hacia el exterior</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* Asignar a un prospecto */}
+          <div className="pt-3 border-t border-slate-100">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Guardar cotización en ficha de un prospecto:
+            </label>
+            <div className="flex gap-2">
+              <select
+                value={selectedProspectId}
+                onChange={(e) => setSelectedProspectId(e.target.value)}
+                className="flex-1 py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+              >
+                <option value="">-- Seleccionar prospecto --</option>
+                {prospects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.id})
+                  </option>
+                ))}
+              </select>
+
+              <button
+                disabled={!selectedProspectId}
+                onClick={() => {
+                  if (selectedProspectId) {
+                    onSaveQuoteToProspect(selectedProspectId, {
+                      planName: selectedPlan.name,
+                      peopleCount: numPeople,
+                      monthlyValue: totalMonthly,
+                      annualValue: totalAnnualContado
+                    });
+                  }
+                }}
+                className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold px-4 py-2 rounded-xl text-xs transition"
+              >
+                Guardar en Ficha
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Resumen & Tarjeta de Comparación */}
+        <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-xl flex flex-col justify-between border border-slate-800">
+          <div>
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Resumen de Inversión</span>
+              <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">Tarifas 2026</span>
+            </div>
+
+            <div className="my-4 space-y-3">
+              <div className="bg-slate-800/70 p-3.5 rounded-xl border border-slate-700/80">
+                <span className="text-xs text-slate-400 block">Opción 1: Pago Mensual Financiado</span>
+                <span className="text-2xl font-black text-white">{formatCOP(totalMonthly)}</span>
+                <span className="text-xs text-slate-400"> / mes</span>
+                <p className="text-[10px] text-slate-400 mt-1">Costo total en 12 meses: {formatCOP(totalAnnualFinanced)}</p>
+              </div>
+
+              <div className="bg-gradient-to-br from-emerald-900/90 to-teal-900/90 p-4 rounded-xl border border-emerald-500/50 shadow-inner">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-emerald-300">Opción 2: Pago Anual Contado</span>
+                  <span className="bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded-full">
+                    -15% DCTO
+                  </span>
+                </div>
+                <div className="text-3xl font-black text-white mt-1">{formatCOP(totalAnnualContado)}</div>
+                <div className="mt-2 text-xs text-amber-300 font-bold bg-amber-950/60 p-1.5 rounded border border-amber-800/40">
+                  🎉 El cliente se ahorra {formatCOP(totalSavings)} al año
+                </div>
+              </div>
+            </div>
+
+            <div className="text-xs text-slate-300 space-y-1 my-3">
+              <div className="font-semibold text-white">Beneficios del Plan:</div>
+              {(selectedPlan?.benefits || []).slice(0, 3).map((b, i) => (
+                <div key={i} className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-400 flex-shrink-0" />
+                  <span>{b}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-3 border-t border-slate-800">
+            <button
+              onClick={handleCopy}
+              className="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              {copied ? '¡Copiado al Portapapeles!' : 'Copiar Texto para WhatsApp'}
+            </button>
+
+            {selectedProspectId && (
+              <button
+                onClick={() => {
+                  const targetP = prospects.find((p) => p.id === selectedProspectId);
+                  if (targetP) {
+                    onOpenWhatsAppMessage(quoteMessage, targetP.whatsapp);
+                  }
+                }}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Enviar Directo a WhatsApp
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 9. PLANES Y TARIFAS (CATÁLOGO EDITABLE)
+// ==========================================
+function PlansView({ plans, setPlans, onNewPlan, onEditPlan }) {
+  return (
+    <div className="space-y-4">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-800">Catálogo de Planes & Tarifas</h3>
+          <p className="text-xs text-slate-500">Estructura parametrizable de productos para Los Olivos Bogotá</p>
+        </div>
+        <button
+          onClick={onNewPlan}
+          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+        >
+          <Plus className="w-4 h-4" /> Crear Nuevo Plan
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {plans.map((pl) => (
+          <div
+            key={pl.id}
+            className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between hover:border-emerald-400 transition"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                  {pl.id}
+                </span>
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                  {pl.active ? 'Activo' : 'Inactivo'}
+                </span>
+              </div>
+
+              <h4 className="font-bold text-slate-900 text-base mt-2">{pl.name}</h4>
+              <p className="text-xs text-slate-500 mt-1">{pl.description}</p>
+
+              <div className="my-4 p-3 bg-slate-50 rounded-xl border border-slate-100">
+                <div className="text-xs text-slate-400">Tarifa Mensual:</div>
+                <div className="text-xl font-extrabold text-slate-900">{formatCOP(pl.monthlyPrice)}</div>
+                <div className="text-[11px] text-emerald-700 font-semibold mt-1">
+                  Anual: {formatCOP(pl.annualPrice)}
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs text-slate-600">
+                <div className="font-semibold text-slate-800 text-[11px] uppercase">Beneficios incluidos:</div>
+                {pl.benefits.map((b, i) => (
+                  <div key={i} className="flex items-center gap-1.5 text-[11px]">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                    <span>{b}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={() => onEditPlan(pl)}
+                className="text-xs font-bold text-emerald-700 hover:text-emerald-900 flex items-center gap-1"
+              >
+                <Edit className="w-3.5 h-3.5" /> Modificar Tarifas
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 10. REPORTES & ANÁLISIS COMERCIAL
+// ==========================================
+function ReportsView({ prospects, clients, followups, sellers }) {
+  const [period, setPeriod] = useState('mes');
+
+  // Sales per seller
+  const salesBySeller = useMemo(() => {
+    const map = {};
+    sellers.forEach((s) => {
+      map[s] = { count: 0, totalCOP: 0 };
+    });
+    clients.forEach((c) => {
+      if (map[c.seller]) {
+        map[c.seller].count += 1;
+        map[c.seller].totalCOP += Number(c.monthlyValue) || 0;
+      }
+    });
+    return map;
+  }, [clients, sellers]);
+
+  // Loss reasons count
+  const lossReasons = useMemo(() => {
+    const reasons = {};
+    prospects
+      .filter((p) => p.status === 'Venta perdida' || p.status === 'No interesado')
+      .forEach((p) => {
+        const r = p.lossReason || 'Otro / No especificado';
+        reasons[r] = (reasons[r] || 0) + 1;
+      });
+    return reasons;
+  }, [prospects]);
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-800">Reportes de Rendimiento y Conversión Comercial</h3>
+          <p className="text-xs text-slate-500">Indicadores clave de ventas, gestión de vendedores y análisis de pérdidas</p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-slate-500 font-semibold">Período:</span>
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="py-1.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold"
+          >
+            <option value="hoy">Hoy</option>
+            <option value="semana">Esta Semana</option>
+            <option value="mes">Este Mes (Agosto 2026)</option>
+            <option value="ano">Año 2026</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Ventas por Vendedor */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <Award className="w-4 h-4 text-amber-500" />
+            Tabla de Posiciones - Ventas por Asesor
+          </h4>
+
+          <div className="space-y-3">
+            {sellers.map((s) => {
+              const data = salesBySeller[s] || { count: 0, totalCOP: 0 };
+              return (
+                <div key={s} className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="font-bold text-slate-900">{s}</span>
+                    <div className="text-[11px] text-slate-500">
+                      {data.count} pólizas cerradas
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-black text-emerald-700 text-sm">{formatCOP(data.totalCOP)}</span>
+                    <div className="text-[10px] text-slate-400">Recurrencia mensual</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Motivos de Pérdida */}
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-500" />
+            Análisis de Objeciones y Ventas Perdidas
+          </h4>
+
+          <div className="space-y-3">
+            {Object.keys(lossReasons).length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">No hay registros de ventas perdidas en este período.</p>
+            ) : (
+              Object.entries(lossReasons).map(([reason, count]) => (
+                <div key={reason} className="flex items-center justify-between text-xs p-2.5 bg-rose-50/60 rounded-xl border border-rose-100">
+                  <span className="font-semibold text-rose-900">{reason}</span>
+                  <span className="font-black text-rose-700 bg-rose-200 px-2 py-0.5 rounded-full">{count} casos</span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600">
+            💡 <strong>Recomendación comercial:</strong> Reforzar el argumento de calidad en salas VIP propias de Los Olivos frente a competidores por precio.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 11. CONFIGURACIÓN DEL SISTEMA
+// ==========================================
+function SettingsView({ prospectsCount, clientsCount, onResetDemoData }) {
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h3 className="text-base font-bold text-slate-900">Configuración Comercial y Parámetros</h3>
+        <p className="text-xs text-slate-500">
+          Personaliza los datos de la sede Los Olivos Bogotá, equipo comercial y almacenamiento.
+        </p>
+
+        <div className="grid grid-cols-2 gap-3 text-xs pt-3 border-t">
+          <div>
+            <span className="text-slate-400 block">Sede Comercial:</span>
+            <strong className="text-slate-800">Los Olivos - Bogotá D.C.</strong>
+          </div>
+          <div>
+            <span className="text-slate-400 block">Moneda:</span>
+            <strong className="text-slate-800">COP (Pesos Colombianos)</strong>
+          </div>
+          <div>
+            <span className="text-slate-400 block">Prospectos en Memoria:</span>
+            <strong className="text-emerald-700 font-bold">{prospectsCount}</strong>
+          </div>
+          <div>
+            <span className="text-slate-400 block">Clientes Activos:</span>
+            <strong className="text-emerald-700 font-bold">{clientsCount}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-rose-50 p-5 rounded-2xl border border-rose-200 space-y-3">
+        <h4 className="font-bold text-rose-900 text-sm">Reiniciar Datos de Demostración</h4>
+        <p className="text-xs text-rose-700">
+          Si deseas restaurar el CRM a su estado inicial con prospectos y cotizaciones de muestra para capacitación.
+        </p>
+        <button
+          onClick={onResetDemoData}
+          className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition"
+        >
+          Restaurar Datos de Demostración
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// FORM MODALS (CREAR / EDITAR)
+// ==========================================
+function ProspectFormModal({ isOpen, initialData, sellers, plans, onClose, onSave }) {
+  const [formData, setFormData] = useState({
+    name: '',
+    phone: '',
+    whatsapp: '',
+    email: '',
+    age: '',
+    city: 'Bogotá',
+    source: 'WhatsApp',
+    seller: sellers[0] || '',
+    planInterest: plans[0]?.name || '',
+    peopleCount: 4,
+    quotedValue: plans[0]?.monthlyPrice || 42500,
+    status: 'Nuevo',
+    nextFollowUp: new Date().toISOString().split('T')[0],
+    interestLevel: 'Medio',
+    notes: '',
+    lossReason: ''
+  });
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData(initialData);
+    }
+  }, [initialData]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 animate-in fade-in">
+        <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <h3 className="font-bold text-sm">
+            {initialData ? 'Editar Prospecto' : 'Registrar Nuevo Prospecto'}
+          </h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(formData);
+          }}
+          className="p-5 space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Nombre Completo *</label>
+              <input
+                required
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                placeholder="Ej: Martha Cecilia Gómez"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Teléfono Móvil / WhatsApp *</label>
+              <input
+                required
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value, whatsapp: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                placeholder="Ej: 3104567890"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Correo Electrónico</label>
+              <input
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                placeholder="correo@ejemplo.com"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Ciudad / Localidad Bogotá</label>
+              <input
+                type="text"
+                value={formData.city}
+                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                placeholder="Ej: Bogotá (Suba)"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Fuente del Prospecto</label>
+              <select
+                value={formData.source}
+                onChange={(e) => setFormData({ ...formData, source: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Campaña Facebook">Campaña Facebook</option>
+                <option value="Campaña Google">Campaña Google</option>
+                <option value="Llamada Entrante">Llamada Entrante</option>
+                <option value="Referido">Referido</option>
+                <option value="Feria Empresarial">Feria Empresarial</option>
+                <option value="Página Web">Página Web</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Vendedor Asignado</label>
+              <select
+                value={formData.seller}
+                onChange={(e) => setFormData({ ...formData, seller: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                {sellers.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Plan de Interés</label>
+              <select
+                value={formData.planInterest}
+                onChange={(e) => {
+                  const sel = plans.find((p) => p.name === e.target.value);
+                  setFormData({
+                    ...formData,
+                    planInterest: e.target.value,
+                    quotedValue: sel ? sel.monthlyPrice : formData.quotedValue
+                  });
+                }}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.name}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Valor Cotizado Mensual (COP)</label>
+              <input
+                type="number"
+                value={formData.quotedValue}
+                onChange={(e) => setFormData({ ...formData, quotedValue: Number(e.target.value) })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Estado Comercial</label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="Nuevo">Nuevo</option>
+                <option value="Contactado">Contactado</option>
+                <option value="No contesta">No contesta</option>
+                <option value="Interesado">Interesado</option>
+                <option value="Cotizado">Cotizado</option>
+                <option value="Seguimiento">Seguimiento</option>
+                <option value="Negociación">Negociación</option>
+                <option value="Venta realizada">Venta realizada</option>
+                <option value="Venta perdida">Venta perdida</option>
+                <option value="No interesado">No interesado</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Fecha Próximo Seguimiento</label>
+              <input
+                type="date"
+                value={formData.nextFollowUp}
+                onChange={(e) => setFormData({ ...formData, nextFollowUp: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Observaciones / Requerimientos</label>
+            <textarea
+              rows={3}
+              value={formData.notes}
+              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              placeholder="Detalles sobre familiares a incluir, preferencias de sede, etc."
+            />
+          </div>
+
+          {formData.status === 'Venta perdida' && (
+            <div>
+              <label className="font-bold text-rose-700 block mb-1">Motivo de Pérdida</label>
+              <input
+                type="text"
+                value={formData.lossReason}
+                onChange={(e) => setFormData({ ...formData, lossReason: e.target.value })}
+                className="w-full p-2 bg-rose-50 border border-rose-200 rounded-xl"
+                placeholder="Ej: Precio alto, tiene con otra entidad, no tiene presupuesto"
+              />
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+            >
+              Guardar Prospecto
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function FollowUpFormModal({ isOpen, prospects, targetProspect, sellers, onClose, onSave }) {
+  const [selectedProspectId, setSelectedProspectId] = useState(targetProspect?.id || prospects[0]?.id || '');
+  const [type, setType] = useState('Llamada');
+  const [result, setResult] = useState('Contestó');
+  const [comments, setComments] = useState('');
+  const [nextFollowUpDate, setNextFollowUpDate] = useState(new Date().toISOString().split('T')[0]);
+  const [seller, setSeller] = useState(targetProspect?.seller || sellers[0]);
+
+  if (!isOpen) return null;
+
+  const currentP = prospects.find((p) => p.id === selectedProspectId);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+        <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <h3 className="font-bold text-sm flex items-center gap-2">
+            <PhoneCall className="w-4 h-4 text-emerald-400" />
+            Registrar Contacto Comercial
+          </h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave({
+              prospectId: selectedProspectId,
+              prospectName: currentP?.name || 'Prospecto',
+              date: new Date().toISOString().split('T')[0],
+              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              type,
+              result,
+              comments,
+              nextFollowUpDate,
+              seller
+            });
+          }}
+          className="p-5 space-y-3.5 text-xs"
+        >
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Prospecto</label>
+            <select
+              value={selectedProspectId}
+              onChange={(e) => setSelectedProspectId(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+            >
+              {prospects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.phone}) - {p.status}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Tipo de Contacto</label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="Llamada">Llamada</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Correo">Correo</option>
+                <option value="Videollamada">Videollamada</option>
+                <option value="Visita Domiciliaria">Visita Domiciliaria</option>
+                <option value="Otro">Otro</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Resultado del Contacto</label>
+              <select
+                value={result}
+                onChange={(e) => setResult(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="Contestó">Contestó</option>
+                <option value="No contestó">No contestó</option>
+                <option value="Interesado">Interesado</option>
+                <option value="Solicita información">Solicita información</option>
+                <option value="Solicita cotización">Solicita cotización</option>
+                <option value="Quiere pensarlo">Quiere pensarlo</option>
+                <option value="No interesado">No interesado</option>
+                <option value="Venta">Venta realizada</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Comentarios / Acuerdos de la Conversación *</label>
+            <textarea
+              required
+              rows={3}
+              value={comments}
+              onChange={(e) => setComments(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              placeholder="Ej: Se le explicó cobertura para sus 2 hijos. Pide volver a llamar el viernes después de las 4 PM."
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Próximo Seguimiento</label>
+              <input
+                type="date"
+                value={nextFollowUpDate}
+                onChange={(e) => setNextFollowUpDate(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Responsable</label>
+              <select
+                value={seller}
+                onChange={(e) => setSeller(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                {sellers.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+            >
+              Guardar Contacto
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function TaskFormModal({ isOpen, prospects, sellers, onClose, onSave }) {
+  const [title, setTitle] = useState('');
+  const [prospectId, setProspectId] = useState(prospects[0]?.id || '');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [time, setTime] = useState('10:00');
+  const [priority, setPriority] = useState('Alta');
+  const [notes, setNotes] = useState('');
+  const [seller, setSeller] = useState(sellers[0]);
+
+  if (!isOpen) return null;
+
+  const targetP = prospects.find((p) => p.id === prospectId);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+        <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <h3 className="font-bold text-sm">Programar Tarea Comercial</h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave({
+              title,
+              prospectId,
+              prospectName: targetP?.name || 'Prospecto',
+              date,
+              time,
+              priority,
+              notes,
+              seller
+            });
+          }}
+          className="p-5 space-y-3.5 text-xs"
+        >
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Título de la Tarea *</label>
+            <input
+              required
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              placeholder="Ej: Llamada de cierre con descuento anual"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Prospecto Asociado</label>
+            <select
+              value={prospectId}
+              onChange={(e) => setProspectId(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+            >
+              {prospects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.id})</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Fecha</label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Hora</label>
+              <input
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Prioridad</label>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="Alta">Alta</option>
+                <option value="Media">Media</option>
+                <option value="Baja">Baja</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Asesor Responsable</label>
+              <select
+                value={seller}
+                onChange={(e) => setSeller(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                {sellers.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Notas Adicionales</label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              placeholder="Detalles sobre lo que se debe hablar"
+            />
+          </div>
+
+          <div className="pt-3 border-t flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+            >
+              Guardar Tarea
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function ClientFormModal({ isOpen, plans, sellers, onClose, onSave }) {
+  const [formData, setFormData] = useState({
+    name: '',
+    docType: 'CC',
+    docNumber: '',
+    phone: '',
+    whatsapp: '',
+    email: '',
+    planName: plans[0]?.name || '',
+    planId: plans[0]?.id || '',
+    monthlyValue: plans[0]?.monthlyPrice || 42500,
+    annualValue: (plans[0]?.monthlyPrice || 42500) * 12,
+    paymentMethod: 'Débito Automático',
+    seller: sellers[0] || '',
+    familyCount: 4
+  });
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200">
+        <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <h3 className="font-bold text-sm">Registrar Cliente Directo</h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave(formData);
+          }}
+          className="p-5 space-y-3.5 text-xs"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <label className="font-bold text-slate-700 block mb-1">Nombre Completo Titular *</label>
+              <input
+                required
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Documento Identidad *</label>
+              <input
+                required
+                type="text"
+                value={formData.docNumber}
+                onChange={(e) => setFormData({ ...formData, docNumber: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Teléfono</label>
+              <input
+                required
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value, whatsapp: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Plan Adquirido</label>
+              <select
+                value={formData.planName}
+                onChange={(e) => {
+                  const pl = plans.find((p) => p.name === e.target.value);
+                  setFormData({
+                    ...formData,
+                    planName: e.target.value,
+                    planId: pl?.id || '',
+                    monthlyValue: pl?.monthlyPrice || 42500
+                  });
+                }}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.name}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Forma de Pago</label>
+              <select
+                value={formData.paymentMethod}
+                onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="Débito Automático">Débito Automático</option>
+                <option value="Pago Anual Contado">Pago Anual Contado</option>
+                <option value="Transferencia / PSE">Transferencia / PSE</option>
+                <option value="Libranza">Libranza Empresarial</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+            >
+              Guardar Cliente
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function FamilyMemberFormModal({ isOpen, clients, prospects, onClose, onSave }) {
+  const allOwners = [
+    ...clients.map((c) => ({ id: c.id, name: `${c.name} (Cliente)`, type: 'client' })),
+    ...prospects.map((p) => ({ id: p.id, name: `${p.name} (Prospecto)`, type: 'prospect' }))
+  ];
+
+  const [ownerId, setOwnerId] = useState(allOwners[0]?.id || '');
+  const [name, setName] = useState('');
+  const [docNumber, setDocNumber] = useState('');
+  const [relationship, setRelationship] = useState('Cónyuge');
+  const [age, setAge] = useState(35);
+  const [birthDate, setBirthDate] = useState('1990-01-01');
+  const [phone, setPhone] = useState('');
+  const [notes, setNotes] = useState('');
+
+  if (!isOpen) return null;
+
+  const currentOwner = allOwners.find((o) => o.id === ownerId);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+        <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <h3 className="font-bold text-sm">Agregar Beneficiario al Grupo Familiar</h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave({
+              ownerId,
+              ownerName: currentOwner?.name || 'Titular',
+              name,
+              docNumber,
+              relationship,
+              age: Number(age),
+              birthDate,
+              phone,
+              status: 'Activo',
+              notes
+            });
+          }}
+          className="p-5 space-y-3 text-xs"
+        >
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Titular Responsable</label>
+            <select
+              value={ownerId}
+              onChange={(e) => setOwnerId(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+            >
+              {allOwners.map((o) => (
+                <option key={o.id} value={o.id}>{o.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Nombre Completo del Beneficiario *</label>
+            <input
+              required
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Parentesco</label>
+              <select
+                value={relationship}
+                onChange={(e) => setRelationship(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              >
+                <option value="Cónyuge">Cónyuge / Pareja</option>
+                <option value="Hijo(a)">Hijo(a)</option>
+                <option value="Padre">Padre</option>
+                <option value="Madre">Madre</option>
+                <option value="Suegro(a)">Suegro(a)</option>
+                <option value="Hermano(a)">Hermano(a)</option>
+                <option value="Mascota">Mascota</option>
+                <option value="Otro">Otro Familiar</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Edad (Años)</label>
+              <input
+                type="number"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Documento</label>
+              <input
+                type="text"
+                value={docNumber}
+                onChange={(e) => setDocNumber(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+                placeholder="CC / TI / RC"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Fecha Nacimiento</label>
+              <input
+                type="date"
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Observaciones de Salud o Cobertura</label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              placeholder="Sin preexistencias / Cobertura inmediata"
+            />
+          </div>
+
+          <div className="pt-3 border-t flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+            >
+              Guardar Beneficiario
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function PlanFormModal({ isOpen, initialPlan, onClose, onSave }) {
+  const [name, setName] = useState(initialPlan?.name || '');
+  const [description, setDescription] = useState(initialPlan?.description || '');
+  const [minPeople, setMinPeople] = useState(initialPlan?.minPeople || 1);
+  const [maxPeople, setMaxPeople] = useState(initialPlan?.maxPeople || 5);
+  const [monthlyPrice, setMonthlyPrice] = useState(initialPlan?.monthlyPrice || 42500);
+  const [annualPrice, setAnnualPrice] = useState(initialPlan?.annualPrice || 446250);
+  const [benefitsText, setBenefitsText] = useState(initialPlan ? initialPlan.benefits.join('\n') : '');
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200">
+        <div className="bg-slate-900 text-white p-4 flex items-center justify-between">
+          <h3 className="font-bold text-sm">
+            {initialPlan ? 'Modificar Plan & Tarifa' : 'Crear Nuevo Plan'}
+          </h3>
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-white">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSave({
+              name,
+              description,
+              minPeople: Number(minPeople),
+              maxPeople: Number(maxPeople),
+              monthlyPrice: Number(monthlyPrice),
+              annualPrice: Number(annualPrice),
+              benefits: benefitsText.split('\n').filter((b) => b.trim() !== ''),
+              active: true
+            });
+          }}
+          className="p-5 space-y-3 text-xs"
+        >
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Nombre del Plan *</label>
+            <input
+              required
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Descripción</label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Tarifa Mensual (COP) *</label>
+              <input
+                required
+                type="number"
+                value={monthlyPrice}
+                onChange={(e) => setMonthlyPrice(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Tarifa Anual Contado (COP)</label>
+              <input
+                type="number"
+                value={annualPrice}
+                onChange={(e) => setAnnualPrice(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Mínimo Personas</label>
+              <input
+                type="number"
+                value={minPeople}
+                onChange={(e) => setMinPeople(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700 block mb-1">Máximo Personas</label>
+              <input
+                type="number"
+                value={maxPeople}
+                onChange={(e) => setMaxPeople(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="font-bold text-slate-700 block mb-1">Beneficios (un beneficio por línea)</label>
+            <textarea
+              rows={3}
+              value={benefitsText}
+              onChange={(e) => setBenefitsText(e.target.value)}
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px]"
+              placeholder="Cobertura nacional 100%&#10;Sala VIP por 24 horas&#10;Cremación o inhumación"
+            />
+          </div>
+
+          <div className="pt-3 border-t flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+            >
+              Guardar Plan
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
